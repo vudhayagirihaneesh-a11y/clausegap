@@ -1,7 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { HeaderBar } from "@/components/HeaderBar";
+import { RequestInputPane } from "@/components/RequestInputPane";
+import type { SampleRequest } from "@/data/samples";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 
 const STORAGE_KEY = "clausegap.session.v1";
@@ -116,11 +118,31 @@ export default function Home() {
     getSessionSnapshot,
     getServerSnapshot
   );
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const hasSessionData =
     session.rawText.trim().length > 0 ||
     session.projectType !== "Auto-detect" ||
     session.maskPii;
+
+  const handleSelectSample = (sample: SampleRequest) => {
+    writeSession({
+      ...session,
+      rawText: sample.rawText,
+      projectType: sample.projectType,
+    });
+  };
+
+  const handleAuditRequest = () => {
+    if (!session.rawText.trim() || isAnalyzing) {
+      return;
+    }
+    // Analysis endpoint (/api/analyze) will be connected in Commit #10.
+    setIsAnalyzing(true);
+    window.setTimeout(() => {
+      setIsAnalyzing(false);
+    }, 350);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#162A45]">
@@ -131,33 +153,36 @@ export default function Home() {
         }
         maskPii={session.maskPii}
         onMaskPiiChange={(maskPii) => writeSession({ ...session, maskPii })}
-        onClearSession={clearStoredSession}
+        onClearSession={() => {
+          setIsAnalyzing(false);
+          clearStoredSession();
+        }}
         hasSessionData={hasSessionData}
       />
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <section
-            aria-label="Client request workspace"
-            className="rounded-sm border border-[#CBD5E1] bg-[#FFFFFF] p-5 lg:col-span-5"
-          >
-            <div className="flex flex-col gap-2">
-              <h1 className="text-sm font-semibold uppercase tracking-wider text-[#162A45]">
-                Client Request Input
-              </h1>
-              <p className="text-sm text-[#475569]">
-                Input pane initializing — raw client message editor will mount here.
-              </p>
-            </div>
-          </section>
+          <div className="lg:col-span-5">
+            <RequestInputPane
+              rawText={session.rawText}
+              onRawTextChange={(rawText) =>
+                writeSession({ ...session, rawText })
+              }
+              projectType={session.projectType}
+              onSelectSample={handleSelectSample}
+              maskPii={session.maskPii}
+              isAnalyzing={isAnalyzing}
+              onAuditRequest={handleAuditRequest}
+            />
+          </div>
 
           <section
             aria-label="Audit output workspace"
             className="rounded-sm border border-[#CBD5E1] bg-[#FFFFFF] p-5 lg:col-span-7"
           >
-            <div className="flex min-h-[320px] flex-col items-start justify-center border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6">
+            <div className="flex min-h-[380px] flex-col items-start justify-center border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#162A45]">
-                Audit Workspace
+                2. Audit Results
               </p>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-[#475569]">
                 Paste a client request and click Audit Request to inspect Confirmed,
