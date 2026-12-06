@@ -801,5 +801,5 @@ export function analyzeOffline(
     questions: boundedQuestions,
   };
 
-  return verifyAnalysis(maskedText, draftResponse);
+  return verifyAnalysis(maskedText, draftResponse, effectiveProjectType);
 }

@@ -48,13 +48,14 @@ function buildSystemPrompt(projectType: string): string {
     "",
     "CORE RULES (ZERO GUESSING):",
     "1. NEVER invent, infer, or assume missing details (dates, page counts, budgets, deliverables, hosting, revisions, or copy ownership).",
-    "2. Every 'confirmed' and 'unclear' item in auditItems MUST include a non-empty `quote` copied EXACTLY verbatim as a substring from the text inside <CLIENT_MESSAGE_DATA>.",
+    "2. Every 'confirmed' and 'unclear' item in auditItems MUST include a non-empty `quote` copied EXACTLY verbatim as a substring from the text inside <CLIENT_MESSAGE_DATA>. Do NOT mark high-level/vague requests like 'modern website' as 'confirmed'.",
     "3. If a requirement contradicts an earlier sentence in the same message (e.g., shifting dates or 'forget X, we also need Y'), classify the conflict as 'unclear' with a verbatim quote rather than 'confirmed'.",
     `4. Check for vague/subjective terms (${vagueTermsList}) and flag each match as 'unclear' using the exact matched word/phrase as \`quote\`.`,
-    "5. Any unsettled field in `brief` MUST literally have `value: \"To be confirmed\"`, `status: \"to_be_confirmed\"`, and `quote: null`.",
-    "6. `deliverables` may ONLY contain concrete items backed by verified 'confirmed' claims, each with an exact verbatim `quote`.",
-    "7. Always return between 3 and 7 prioritized `questions` ('high' | 'medium' | 'low') grouped logically by theme, covering ambiguities and missing items from this omission checklist:",
+    "5. Explicitly emit `status: \"missing\"` entries in `auditItems` (with `quote: null`, clear `category` and `label`, and a plain-English `summary` + `rationale`) for EVERY required scope or commercial decision absent from <CLIENT_MESSAGE_DATA>, including budget and every missing item from this omission checklist:",
     rubricSummary,
+    "6. Any unsettled field in `brief` MUST literally have `value: \"To be confirmed\"`, `status: \"to_be_confirmed\"`, and `quote: null`.",
+    "7. `deliverables` may ONLY contain concrete, bounded items backed by verified 'confirmed' claims, each with an exact verbatim `quote`.",
+    "8. Always return between 3 and 7 prioritized `questions` ('high' | 'medium' | 'low') grouped logically by theme, covering ambiguities and missing items from the omission checklist.",
     "",
     "OUTPUT FORMAT:",
     "Return ONLY valid JSON matching this exact TypeScript shape (no markdown fences):",
@@ -419,7 +420,7 @@ async function tryGemini(
         continue;
       }
 
-      return verifyAnalysis(textToAudit, normalized);
+      return verifyAnalysis(textToAudit, normalized, projectType);
     } catch {
       // Fall through to next Gemini model or Tier 2 Groq.
     }
@@ -486,7 +487,7 @@ async function tryGroq(
         continue;
       }
 
-      return verifyAnalysis(textToAudit, normalized);
+      return verifyAnalysis(textToAudit, normalized, projectType);
     } catch {
       // Fall through to next Groq model or Tier 3 offline fallback.
     }

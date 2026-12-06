@@ -1,3 +1,4 @@
+import { getRubricForProjectType } from "@/lib/rubrics";
 import {
   TO_BE_CONFIRMED,
   type AnalysisResponse,
@@ -187,17 +188,185 @@ function isQuoteBackedByConfirmed(
   );
 }
 
+interface RequiredOmissionSlot {
+  id: string;
+  category: string;
+  label: string;
+  description: string;
+  whyItMatters: string;
+  pattern: RegExp;
+  isBriefConfirmed?: (brief: BriefData) => boolean;
+}
+
+const RUBRIC_SLOT_MATCHERS: Record<
+  string,
+  {
+    pattern: RegExp;
+    isBriefConfirmed?: (brief: BriefData) => boolean;
+  }
+> = {
+  "page-screen-count": {
+    pattern:
+      /\b(page[\s/-]*screen[\s/-]*count|page\s*count|screen\s*count|user-flow\s*count|deliverable\s*&\s*screen\s*count|sitemap|number\s*of\s*pages|pages?\s*&\s*sitemap|page\s*or\s*screen|pages?\s*\/\s*screens?|page\s*list)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.scopeIn.status === "confirmed" &&
+      /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|landing\s*page|pages?|screens?)\b/i.test(
+        brief.scopeIn.value
+      ),
+  },
+  "core-features": {
+    pattern:
+      /\b(core\s*(?:website\s*|app\s*|brand\s*)?(?:features?|functionality|deliverables?)|functional\s*scope|features?\s*(?:&|and)\s*integrations?|required\s*features?|feature\s*list|key\s*features?)\b/i,
+  },
+  "content-copy-ownership": {
+    pattern:
+      /\b(content\s*(?:&|and)?\s*copy|copy\s*ownership|content\s*ownership|copywriting|seed\s*data|messaging\s*(?:&|and)?\s*brand\s*copy|final\s*text|copy\s*(?:&|and)\s*imagery)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.clientDependencies.status === "confirmed" &&
+      /\b(copy|content|text|copywriting)\b/i.test(
+        brief.clientDependencies.value
+      ),
+  },
+  "brand-assets": {
+    pattern:
+      /\b(brand\s*(?:assets?|guidelines?|kit)|existing\s*assets?|visual\s*assets?|design\s*inputs?|logo\s*files?|design\s*assets?)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.clientDependencies.status === "confirmed" &&
+      /\b(brand|logo|assets?|fonts?|guidelines)\b/i.test(
+        brief.clientDependencies.value
+      ),
+  },
+  "target-deadline": {
+    pattern:
+      /\b(target\s*deadline|launch\s*date|deadline|timeline|target\s*timeframe|schedule|delivery\s*date)\b/i,
+    isBriefConfirmed: (brief) => brief.timeline.status === "confirmed",
+  },
+  "revision-rounds": {
+    pattern:
+      /\b(revision\s*rounds?|revisions?|feedback\s*cycles?|revision\s*policy)\b/i,
+    isBriefConfirmed: (brief) => brief.revisionsPolicy.status === "confirmed",
+  },
+  "hosting-deployment": {
+    pattern:
+      /\b(hosting|deployment|domain\s*(?:&|and)?\s*dns|ci\/cd|asset\s*hosting|file\s*handoff)\b/i,
+  },
+  "definition-of-done": {
+    pattern:
+      /\b(definition\s*of\s*done|launch\s*&\s*qa|qa\s*criteria|acceptance\s*criteria|production\s*acceptance|license\s*sign-off)\b/i,
+  },
+};
+
+function appendMissingRubricItems(
+  auditItems: AuditItem[],
+  brief: BriefData,
+  deliverables: Deliverable[],
+  projectType: string
+): AuditItem[] {
+  const rubric = getRubricForProjectType(projectType);
+  const requiredSlots: RequiredOmissionSlot[] = rubric.map((item) => {
+    const matcher = RUBRIC_SLOT_MATCHERS[item.id];
+    return {
+      id: item.id,
+      category: item.category,
+      label: item.label,
+      description: item.description,
+      whyItMatters: item.whyItMatters,
+      pattern:
+        matcher?.pattern ??
+        new RegExp(item.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"),
+      isBriefConfirmed: matcher?.isBriefConfirmed,
+    };
+  });
+
+  requiredSlots.push({
+    id: "budget",
+    category: "Commercial Terms",
+    label: "Budget & pricing range",
+    description:
+      "No target budget, price ceiling, or payment terms are stated in the client message.",
+    whyItMatters:
+      "Without a confirmed budget range, scope recommendations and estimates risk major misalignment.",
+    pattern: /\b(budget|pricing|price\s*range|cost|fee|cap)\b/i,
+    isBriefConfirmed: (b) => b.budget.status === "confirmed",
+  });
+
+  const existingIds = new Set(auditItems.map((item) => item.id));
+  const missingLabelsSeen = new Set(
+    auditItems
+      .filter((item) => item.status === "missing")
+      .map((item) => item.label.trim().toLowerCase())
+  );
+
+  const appended: AuditItem[] = [];
+
+  for (const slot of requiredSlots) {
+    if (slot.isBriefConfirmed?.(brief)) {
+      continue;
+    }
+
+    const coveredByDeliverable =
+      slot.id === "core-features" &&
+      deliverables.some(
+        (d) =>
+          !/^\d+\s+(?:pages?|screens?)/i.test(d.title) &&
+          !/^\d+-(?:page|screen)/i.test(d.title)
+      );
+    if (coveredByDeliverable) {
+      continue;
+    }
+
+    const coveredByAudit = auditItems.some((item) => {
+      const idAndTitle = `${item.id} ${item.category} ${item.label}`;
+      return (
+        item.id.includes(slot.id) ||
+        slot.pattern.test(idAndTitle)
+      );
+    });
+    if (coveredByAudit) {
+      continue;
+    }
+
+    const normLabel = slot.label.trim().toLowerCase();
+    if (missingLabelsSeen.has(normLabel)) {
+      continue;
+    }
+    missingLabelsSeen.add(normLabel);
+
+    let candidateId = `missing-${slot.id}`;
+    let suffix = 2;
+    while (existingIds.has(candidateId)) {
+      candidateId = `missing-${slot.id}-${suffix}`;
+      suffix += 1;
+    }
+    existingIds.add(candidateId);
+
+    appended.push({
+      id: candidateId,
+      category: slot.category,
+      label: slot.label,
+      status: "missing",
+      summary: slot.description,
+      quote: null,
+      rationale: slot.whyItMatters,
+    });
+  }
+
+  return [...auditItems, ...appended];
+}
+
 /**
  * Layer 3 Programmatic Quote Substring Verifier.
  *
  * Ensures every Confirmed and Unclear item carries a non-empty verbatim quote
  * present in `rawText`, strips fabricated/unconfirmed deliverables, locks all
- * unsettled `brief` fields to `"To be confirmed"`, and computes accurate
- * verification counts.
+ * unsettled `brief` fields to `"To be confirmed"`, appends deterministic
+ * `missing` items for uncovered rubric/commercial slots, and computes accurate
+ * verification counts over quote-bearing claims only.
  */
 export function verifyAnalysis(
   rawText: string,
-  analysis: AnalysisResponse
+  analysis: AnalysisResponse,
+  projectType?: string
 ): AnalysisResponse {
   let totalClaims = 0;
   let verifiedQuotes = 0;
@@ -470,6 +639,24 @@ export function verifyAnalysis(
     });
   }
 
+  const explicitProjectType =
+    typeof projectType === "string" && projectType.trim().length > 0
+      ? projectType.trim()
+      : undefined;
+  const resolvedProjectType =
+    explicitProjectType && explicitProjectType !== "Auto-detect"
+      ? explicitProjectType
+      : verifiedBrief.projectType && verifiedBrief.projectType !== "Auto-detect"
+        ? verifiedBrief.projectType
+        : explicitProjectType ?? verifiedBrief.projectType ?? "Auto-detect";
+
+  const finalAuditItems = appendMissingRubricItems(
+    verifiedAuditItems,
+    verifiedBrief,
+    verifiedDeliverables,
+    resolvedProjectType
+  );
+
   return {
     mode: analysis.mode === "llm" ? "llm" : "offline_fallback",
     verification: {
@@ -479,7 +666,7 @@ export function verifyAnalysis(
     },
     maskedText:
       typeof analysis.maskedText === "string" ? analysis.maskedText : rawText,
-    auditItems: verifiedAuditItems,
+    auditItems: finalAuditItems,
     brief: verifiedBrief,
     deliverables: verifiedDeliverables,
     questions: verifiedQuestions,
