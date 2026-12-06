@@ -41,25 +41,25 @@ export function RequestInputPane({
   return (
     <section
       aria-label="Client request input"
-      className="flex flex-col rounded-sm border border-[#CBD5E1] bg-[#FFFFFF]"
+      className="flex flex-col rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
     >
-      <div className="border-b border-[#CBD5E1] px-5 py-3.5">
+      <div className="border-b border-[var(--cg-border)] px-5 py-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xs font-semibold uppercase tracking-wider text-[#162A45]">
-            1. Raw Client Request
+          <h1 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            01 // Raw Client Request
           </h1>
-          <span className="text-xs text-[#475569]">
-            {rawText.length.toLocaleString()} chars
+          <span className="font-mono text-[11px] text-[var(--cg-muted)]">
+            {rawText.length.toLocaleString()} / 8,000 chars
           </span>
         </div>
-        <p className="mt-1 text-xs text-[#475569]">
-          Paste a DM, email, WhatsApp thread, or load a sample inquiry below.
+        <p className="mt-1 text-xs text-[var(--cg-muted)]">
+          Paste a DM, email, WhatsApp thread, or load a preset inquiry below.
         </p>
       </div>
 
-      <div className="border-b border-[#CBD5E1] bg-[#F8FAFC] px-5 py-3">
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
-          Sample Client Requests
+      <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-3">
+        <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+          Sample Presets
         </div>
         <div className="flex flex-wrap gap-2">
           {SAMPLE_REQUESTS.map((sample) => {
@@ -71,10 +71,10 @@ export function RequestInputPane({
                 type="button"
                 onClick={() => onSelectSample(sample)}
                 disabled={isAnalyzing}
-                className={`rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-slate-300 ${
                   isActive
-                    ? "border-[#162A45] bg-[#162A45] text-[#FFFFFF]"
-                    : "border-[#CBD5E1] bg-[#FFFFFF] text-[#162A45] hover:border-[#162A45]"
+                    ? "border-[#162A45] bg-[#162A45] text-[#FFFFFF] dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+                    : "border-[var(--cg-border)] bg-[var(--cg-surface)] text-[var(--cg-ink-strong)] hover:border-[#162A45] dark:hover:border-slate-400"
                 }`}
               >
                 {sample.label}
@@ -96,37 +96,37 @@ export function RequestInputPane({
             onKeyDown={handleKeyDown}
             rows={12}
             placeholder="Paste the raw client message here (emails, chat threads, bullet notes, or one-line DMs)..."
-            className="min-h-[260px] w-full resize-y rounded-sm border border-[#CBD5E1] bg-[#FFFFFF] p-3.5 font-mono text-[13px] leading-relaxed text-[#162A45] placeholder:text-[#94A3B8] focus:border-[#162A45] focus:outline-none focus:ring-1 focus:ring-[#162A45]"
+            className="min-h-[260px] w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3.5 font-mono text-[13px] leading-relaxed text-[var(--cg-ink-strong)] placeholder:text-[#94A3B8] focus:border-[#162A45] focus:outline-none focus:ring-1 focus:ring-[#162A45] dark:focus:border-slate-300 dark:focus:ring-slate-300"
           />
         </div>
 
         {maskPii && (
           <div
             aria-live="polite"
-            className="rounded-sm border border-[#CBD5E1] bg-[#F8FAFC] p-3.5"
+            className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#162A45]">
-                PII Masking Preview
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+                Client PII Masking Preview
               </span>
-              <span className="text-[11px] font-medium text-[#475569]">
+              <span className="font-mono text-[11px] font-medium text-[var(--cg-muted)]">
                 {hasMaskChanges
-                  ? "Sensitive tokens redacted"
+                  ? "Tokens redacted"
                   : rawText.length > 0
-                    ? "No emails, phones, or URLs detected"
-                    : "Active on input"}
+                    ? "No PII tokens detected"
+                    : "Active"}
               </span>
             </div>
             {rawText.length > 0 ? (
-              <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap break-words border-t border-[#CBD5E1] pt-2 font-mono text-xs leading-relaxed text-[#475569]">
+              <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap break-words border-t border-[var(--cg-border)] pt-2 font-mono text-xs leading-relaxed text-[var(--cg-muted)]">
                 {maskedPreview}
               </pre>
             ) : (
-              <p className="mt-1.5 text-xs text-[#475569]">
-                Emails, phone numbers, and URLs will be replaced with{" "}
-                <code className="font-mono text-[#162A45]">[EMAIL]</code>,{" "}
-                <code className="font-mono text-[#162A45]">[PHONE]</code>, and{" "}
-                <code className="font-mono text-[#162A45]">[URL]</code> before
+              <p className="mt-1.5 text-xs text-[var(--cg-muted)]">
+                Emails, phone numbers, and URLs will be masked as{" "}
+                <code className="font-mono text-[var(--cg-ink-strong)]">[EMAIL]</code>,{" "}
+                <code className="font-mono text-[var(--cg-ink-strong)]">[PHONE]</code>, and{" "}
+                <code className="font-mono text-[var(--cg-ink-strong)]">[URL]</code> before
                 analysis.
               </p>
             )}
@@ -134,13 +134,13 @@ export function RequestInputPane({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <span className="text-xs text-[#475569]">
+          <span className="text-xs text-[var(--cg-muted)]">
             Shortcut:{" "}
-            <kbd className="rounded-sm border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[11px] text-[#162A45]">
+            <kbd className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--cg-ink-strong)]">
               Ctrl+Enter
             </kbd>{" "}
             /{" "}
-            <kbd className="rounded-sm border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[11px] text-[#162A45]">
+            <kbd className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--cg-ink-strong)]">
               Cmd+Enter
             </kbd>
           </span>
@@ -149,13 +149,13 @@ export function RequestInputPane({
             type="button"
             onClick={onAuditRequest}
             disabled={!canSubmit}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-[#162A45] bg-[#162A45] px-5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[#CBD5E1] disabled:bg-[#E2E8F0] disabled:text-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] focus-visible:ring-offset-2"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-[#162A45] bg-[#162A45] px-5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] focus-visible:ring-offset-2 dark:border-slate-200 dark:bg-slate-100 dark:text-[#0E1117] dark:hover:bg-white dark:focus-visible:ring-slate-300"
           >
             {isAnalyzing ? (
               <>
                 <span
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#FFFFFF]/40 border-t-[#FFFFFF]"
+                  className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current"
                 />
                 <span>Auditing Request...</span>
               </>

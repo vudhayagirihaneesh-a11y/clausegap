@@ -1,26 +1,135 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cg-canvas: #faf9f5;
+  --cg-surface: #ffffff;
+  --cg-subtle: #f3f2ec;
+  --cg-ink: #162a45;
+  --cg-ink-strong: #111827;
+  --cg-muted: #475569;
+  --cg-border: #cbd5e1;
+  --cg-grid-line: rgba(22, 42, 69, 0.055);
+  --cg-highlight: #fef08a;
+  --cg-highlight-ink: #111827;
+  --cg-red-pen: #dc2626;
+}
+
+.dark {
+  --cg-canvas: #0e1117;
+  --cg-surface: #161b22;
+  --cg-subtle: #1c232e;
+  --cg-ink: #e2e8f0;
+  --cg-ink-strong: #f8fafc;
+  --cg-muted: #94a3b8;
+  --cg-border: #30363d;
+  --cg-grid-line: rgba(148, 163, 184, 0.06);
+  --cg-highlight: rgba(254, 240, 138, 0.2);
+  --cg-highlight-ink: #fef08a;
+  --cg-red-pen: #f87171;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--cg-canvas);
+  --color-foreground: var(--cg-ink-strong);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+body {
+  background-color: var(--cg-canvas);
+  color: var(--cg-ink-strong);
+}
+
+.bg-drafting-grid {
+  background-color: var(--cg-canvas);
+  background-image:
+    linear-gradient(to right, var(--cg-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cg-grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.highlight-marker {
+  background-color: var(--cg-highlight);
+  color: var(--cg-highlight-ink);
+  padding: 0.05rem 0.25rem;
+  border-radius: 2px;
+}
+
+.red-pen-underline {
+  text-decoration: underline;
+  text-decoration-color: var(--cg-red-pen);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes pulseScan {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tabFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pulse-scan {
+  animation: pulseScan 1.5s ease-in-out infinite;
+}
+
+.animate-marquee {
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-tab-fade {
+  animation: tabFade 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-pulse-scan,
+  .animate-marquee,
+  .animate-tab-fade {
+    animation: none;
+  }
 }

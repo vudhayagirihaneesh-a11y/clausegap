@@ -1,0 +1,504 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { AnalysisResponse, AuditItem, AuditStatus } from "@/types/clausegap";
+
+export type WorkspaceTab = "audit" | "brief" | "questions";
+
+export interface AuditResultsPaneProps {
+  analysis: AnalysisResponse | null;
+  isAnalyzing: boolean;
+  errorMessage: string | null;
+  activeTab: WorkspaceTab;
+  onTabChange: (tab: WorkspaceTab) => void;
+  onSaveToHistory?: () => void;
+  isSavedInHistory?: boolean;
+  briefTabContent?: ReactNode;
+  questionsTabContent?: ReactNode;
+}
+
+interface ReadinessInfo {
+  score: number;
+  label: "Ready to Quote" | "Clarify First" | "Hold Quote";
+  confirmed: number;
+  unclear: number;
+  missing: number;
+  strokeClass: string;
+  badgeClass: string;
+}
+
+export function computeScopeReadiness(auditItems: AuditItem[]): ReadinessInfo {
+  let confirmed = 0;
+  let unclear = 0;
+  let missing = 0;
+
+  for (const item of auditItems) {
+    if (item.status === "confirmed") confirmed += 1;
+    else if (item.status === "unclear") unclear += 1;
+    else missing += 1;
+  }
+
+  const total = confirmed + unclear + missing;
+  const score = total === 0 ? 0 : Math.round((confirmed / total) * 100);
+
+  if (score >= 75) {
+    return {
+      score,
+      label: "Ready to Quote",
+      confirmed,
+      unclear,
+      missing,
+      strokeClass: "stroke-emerald-600 dark:stroke-emerald-400",
+      badgeClass:
+        "border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300",
+    };
+  }
+
+  if (score >= 45) {
+    return {
+      score,
+      label: "Clarify First",
+      confirmed,
+      unclear,
+      missing,
+      strokeClass: "stroke-amber-600 dark:stroke-amber-400",
+      badgeClass:
+        "border-amber-600/40 bg-amber-50 text-amber-800 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300",
+    };
+  }
+
+  return {
+    score,
+    label: "Hold Quote",
+    confirmed,
+    unclear,
+    missing,
+    strokeClass: "stroke-[#DC2626] dark:stroke-[#F87171]",
+    badgeClass:
+      "border-[#DC2626] bg-red-50 text-[#DC2626] dark:border-[#F87171] dark:bg-red-950/40 dark:text-[#FCA5A5]",
+  };
+}
+
+function StatusBadge({ status }: { status: AuditStatus }) {
+  if (status === "confirmed") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-700/30 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300">
+        <svg
+          className="h-3 w-3"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+        Confirmed
+      </span>
+    );
+  }
+
+  if (status === "unclear") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-700/40 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
+        <svg
+          className="h-3 w-3"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 9v4" />
+          <path d="M12 17h.01" />
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+        </svg>
+        Unclear
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#DC2626]/50 bg-red-50 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#DC2626] dark:border-[#F87171]/50 dark:bg-red-950/40 dark:text-[#FCA5A5]">
+      <svg
+        className="h-3 w-3"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 12h6" />
+      </svg>
+      Missing
+    </span>
+  );
+}
+
+function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset =
+    circumference - (Math.max(0, Math.min(100, readiness.score)) / 100) * circumference;
+
+  return (
+    <div className="flex flex-wrap items-center gap-5">
+      <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+        <svg className="h-24 w-24 -rotate-90" viewBox="0 0 84 84" aria-hidden="true">
+          <circle
+            cx="42"
+            cy="42"
+            r={radius}
+            fill="none"
+            strokeWidth="7"
+            className="stroke-[var(--cg-border)]"
+          />
+          <circle
+            cx="42"
+            cy="42"
+            r={radius}
+            fill="none"
+            strokeWidth="7"
+            strokeLinecap="butt"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            className={`${readiness.strokeClass} transition-[stroke-dashoffset] duration-700 ease-out`}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-lg font-bold leading-none text-[var(--cg-ink-strong)]">
+            {readiness.score}
+          </span>
+          <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--cg-muted)]">
+            / 100
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+            Scope Readiness
+          </span>
+          <span
+            className={`rounded-sm border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${readiness.badgeClass}`}
+          >
+            {readiness.score} / 100 — {readiness.label}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--cg-muted)]">
+          <span>
+            <strong className="text-[var(--cg-ink-strong)]">{readiness.confirmed}</strong>{" "}
+            Confirmed
+          </span>
+          <span>·</span>
+          <span>
+            <strong className="text-[var(--cg-ink-strong)]">{readiness.unclear}</strong>{" "}
+            Unclear
+          </span>
+          <span>·</span>
+          <span>
+            <strong className="text-[var(--cg-ink-strong)]">{readiness.missing}</strong>{" "}
+            Missing
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AuditResultsPane({
+  analysis,
+  isAnalyzing,
+  errorMessage,
+  activeTab,
+  onTabChange,
+  onSaveToHistory,
+  isSavedInHistory = false,
+  briefTabContent,
+  questionsTabContent,
+}: AuditResultsPaneProps) {
+  const [statusFilter, setStatusFilter] = useState<"all" | AuditStatus>("all");
+
+  if (isAnalyzing) {
+    return (
+      <section
+        aria-label="Audit analysis loading"
+        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5"
+      >
+        <div className="flex items-center justify-between border-b border-[var(--cg-border)] pb-3.5">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            02 // Running 3-Layer Audit
+          </span>
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--cg-muted)] animate-pulse-scan">
+            Verifying verbatim quotes...
+          </span>
+        </div>
+        <div className="mt-5 space-y-4">
+          <div className="h-24 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
+          <div className="h-10 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
+          <div className="grid grid-cols-1 gap-3">
+            <div className="h-28 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
+            <div className="h-28 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
+            <div className="h-24 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <section
+        aria-label="Audit error"
+        className="rounded-sm border border-[#DC2626] bg-[var(--cg-surface)] p-6"
+      >
+        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#DC2626] dark:text-[#F87171]">
+          Audit Request Failed
+        </p>
+        <p className="mt-2 text-sm text-[var(--cg-ink-strong)]">{errorMessage}</p>
+      </section>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <section
+        aria-label="Audit output workspace"
+        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5"
+      >
+        <div className="flex min-h-[390px] flex-col items-start justify-center border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            02 // Audit Sheet
+          </p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--cg-muted)]">
+            Paste a client request and click Audit Request to inspect Confirmed,
+            Unclear, and Missing details.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const readiness = computeScopeReadiness(analysis.auditItems);
+  const filteredItems =
+    statusFilter === "all"
+      ? analysis.auditItems
+      : analysis.auditItems.filter((item) => item.status === statusFilter);
+
+  const tabs: Array<{ id: WorkspaceTab; label: string; count?: number }> = [
+    { id: "audit", label: "Audit & Gaps", count: analysis.auditItems.length },
+    {
+      id: "brief",
+      label: "Editable Brief & Checklist",
+      count: analysis.deliverables.length,
+    },
+    { id: "questions", label: "Client Questions", count: analysis.questions.length },
+  ];
+
+  return (
+    <section
+      aria-label="Audit results"
+      className="flex flex-col rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
+    >
+      {/* Top Scope Readiness Header */}
+      <div className="flex flex-col gap-4 border-b border-[var(--cg-border)] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <ScopeReadinessRing readiness={readiness} />
+
+        {onSaveToHistory && (
+          <button
+            type="button"
+            onClick={onSaveToHistory}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 ${
+              isSavedInHistory
+                ? "border-emerald-700/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300"
+                : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-ink-strong)] hover:border-[#162A45] dark:hover:border-slate-400"
+            }`}
+          >
+            {isSavedInHistory ? "Saved to History" : "Save Audit to History"}
+          </button>
+        )}
+      </div>
+
+      {/* Layer 3 Verification Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--cg-ink-strong)]">
+          <span className="inline-block h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+          <span>
+            <strong>
+              {analysis.verification.verifiedQuotes}/
+              {analysis.verification.totalClaims}
+            </strong>{" "}
+            quotes verified verbatim
+          </span>
+          <span className="text-[var(--cg-muted)]">·</span>
+          <span>
+            <strong>{analysis.verification.blockedClaims}</strong> ungrounded
+            claims blocked
+          </span>
+        </div>
+
+        {analysis.mode === "offline_fallback" ? (
+          <span className="rounded-sm border border-amber-600/40 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
+            offline_fallback · Deterministic Engine
+          </span>
+        ) : (
+          <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--cg-muted)]">
+            LLM + Layer 3 Verified
+          </span>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="Audit workspace tabs"
+        className="flex flex-wrap border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5"
+      >
+        {tabs.map((tab) => {
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onTabChange(tab.id)}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm ${
+                selected
+                  ? "border-[#162A45] text-[var(--cg-ink-strong)] dark:border-slate-100"
+                  : "border-transparent text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
+              }`}
+            >
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" && (
+                <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--cg-muted)]">
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Body */}
+      <div className="p-5">
+        {activeTab === "audit" && (
+          <div key="tab-audit" className="animate-tab-fade space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(["all", "confirmed", "unclear", "missing"] as const).map(
+                  (filter) => {
+                    const active = statusFilter === filter;
+                    const count =
+                      filter === "all"
+                        ? analysis.auditItems.length
+                        : analysis.auditItems.filter(
+                            (item) => item.status === filter
+                          ).length;
+                    return (
+                      <button
+                        key={filter}
+                        type="button"
+                        onClick={() => setStatusFilter(filter)}
+                        className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
+                          active
+                            ? "border-[#162A45] bg-[#162A45] text-white dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+                            : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
+                        }`}
+                      >
+                        {filter} ({count})
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
+            {filteredItems.length === 0 ? (
+              <div className="rounded-sm border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6 text-center text-sm text-[var(--cg-muted)]">
+                No audit items match the selected filter.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredItems.map((item, idx) => (
+                  <article
+                    key={item.id}
+                    style={{ animationDelay: `${Math.min(idx, 10) * 50}ms` }}
+                    className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] p-4 ${
+                      item.status === "missing"
+                        ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
+                        : "border-[var(--cg-border)]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex flex-col gap-1">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
+                          {item.category}
+                        </span>
+                        <h3 className="text-sm font-semibold text-[var(--cg-ink-strong)]">
+                          {item.label}
+                        </h3>
+                      </div>
+                      <StatusBadge status={item.status} />
+                    </div>
+
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--cg-ink)]">
+                      {item.summary}
+                    </p>
+
+                    {item.quote && (
+                      <div className="mt-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-2">
+                        <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                          verbatim_quote
+                        </span>
+                        <blockquote className="mt-1 font-mono text-xs leading-relaxed text-[var(--cg-ink-strong)]">
+                          <span className="highlight-marker">
+                            &ldquo;{item.quote}&rdquo;
+                          </span>
+                        </blockquote>
+                      </div>
+                    )}
+
+                    {item.rationale && (
+                      <p className="mt-2.5 border-l-2 border-[var(--cg-border)] pl-3 text-xs leading-relaxed text-[var(--cg-muted)]">
+                        {item.rationale}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "brief" && (
+          <div key="tab-brief" className="animate-tab-fade">
+            {briefTabContent ?? (
+              <div className="rounded-sm border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6 text-sm text-[var(--cg-muted)]">
+                Editable Brief &amp; Confirmed Deliverables Checklist will render here.
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "questions" && (
+          <div key="tab-questions" className="animate-tab-fade">
+            {questionsTabContent ?? (
+              <div className="rounded-sm border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6 text-sm text-[var(--cg-muted)]">
+                Prioritized Client Questions &amp; Reply Copiers will render here.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

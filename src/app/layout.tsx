@@ -18,13 +18,24 @@ export const metadata: Metadata = {
     "Audit messy client requests into verified facts, unclear claims, missing requirements, and clarification questions.",
 };
 
+const themeInitScript = `
+(function(){
+  try {
+    var t = localStorage.getItem("clausegap.theme.v1");
+    if (t === "dark") document.documentElement.classList.add("dark");
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#162A45] font-sans">
+      <body className="min-h-full flex flex-col bg-drafting-grid text-[var(--cg-ink-strong)] font-sans">
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {children}
       </body>
     </html>
