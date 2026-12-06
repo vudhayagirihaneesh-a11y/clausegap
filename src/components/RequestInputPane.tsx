@@ -12,6 +12,7 @@ export interface RequestInputPaneProps {
   onSelectSample: (sample: SampleRequest) => void;
   maskPii: boolean;
   isAnalyzing: boolean;
+  isStale?: boolean;
   onAuditRequest: () => void;
 }
 
@@ -22,6 +23,7 @@ export function RequestInputPane({
   onSelectSample,
   maskPii,
   isAnalyzing,
+  isStale = false,
   onAuditRequest,
 }: RequestInputPaneProps) {
   const trimmedLength = rawText.trim().length;
@@ -149,7 +151,11 @@ export function RequestInputPane({
             type="button"
             onClick={onAuditRequest}
             disabled={!canSubmit}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-[#162A45] bg-[#162A45] px-5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] focus-visible:ring-offset-2 dark:border-slate-200 dark:bg-slate-100 dark:text-[#0E1117] dark:hover:bg-white dark:focus-visible:ring-slate-300"
+            className={`inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-[#162A45] bg-[#162A45] px-5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] focus-visible:ring-offset-2 dark:border-slate-200 dark:bg-slate-100 dark:text-[#0E1117] dark:hover:bg-white dark:focus-visible:ring-slate-300 ${
+              isStale && canSubmit
+                ? "animate-pulse-scan ring-2 ring-[#FEF08A] ring-offset-1 dark:ring-amber-300"
+                : ""
+            }`}
           >
             {isAnalyzing ? (
               <>

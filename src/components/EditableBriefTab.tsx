@@ -7,7 +7,7 @@ import {
   formatMarkdownBrief,
   isFieldUnsettled,
 } from "@/lib/exportBrief";
-import { PROJECT_TYPES } from "@/lib/rubrics";
+import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import {
   TO_BE_CONFIRMED,
   type BriefData,
@@ -16,14 +16,30 @@ import {
 
 export interface EditableBriefTabProps {
   brief: BriefData;
+  selectedProjectType?: ProjectType;
   deliverables: Deliverable[];
   onBriefChange: (nextBrief: BriefData) => void;
   onDeliverablesChange: (nextDeliverables: Deliverable[]) => void;
   onCopySuccess: (label: string) => void;
 }
 
+function resolveProjectTypeValue(
+  briefProjectType: string | undefined,
+  fallbackTrack: ProjectType
+): string {
+  const candidate = (briefProjectType ?? "").trim();
+  if (!candidate || candidate.toLowerCase() === "undefined" || candidate.toLowerCase() === "null") {
+    return fallbackTrack;
+  }
+  const canonical = PROJECT_TYPES.find(
+    (type) => type.toLowerCase() === candidate.toLowerCase()
+  );
+  return canonical ?? candidate;
+}
+
 export function EditableBriefTab({
   brief,
+  selectedProjectType = "Auto-detect",
   deliverables,
   onBriefChange,
   onDeliverablesChange,
@@ -31,6 +47,16 @@ export function EditableBriefTab({
 }: EditableBriefTabProps) {
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
+
+  const resolvedProjectType = resolveProjectTypeValue(
+    brief.projectType,
+    selectedProjectType
+  );
+  const projectTypeOptions = PROJECT_TYPES.includes(
+    resolvedProjectType as ProjectType
+  )
+    ? PROJECT_TYPES
+    : [resolvedProjectType, ...PROJECT_TYPES];
 
   const handleFieldValueChange = (
     key: Exclude<keyof BriefData, "projectType">,
@@ -153,19 +179,19 @@ export function EditableBriefTab({
             >
               Project Type
             </label>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--cg-muted)]">
-              Track
+            <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+              Track: {resolvedProjectType}
             </span>
           </div>
           <select
             id="brief-project-type"
-            value={brief.projectType}
+            value={resolvedProjectType}
             onChange={(event) =>
               onBriefChange({ ...brief, projectType: event.target.value })
             }
             className="mt-1.5 h-9 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 text-sm font-medium text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
           >
-            {PROJECT_TYPES.map((type) => (
+            {projectTypeOptions.map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>

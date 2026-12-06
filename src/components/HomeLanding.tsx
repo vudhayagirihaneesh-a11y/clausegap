@@ -509,11 +509,19 @@ export function HomeLanding() {
                       {isOpen ? "−" : "+"}
                     </span>
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-4 text-sm leading-relaxed text-[var(--cg-muted)]">
-                      {item.answer}
+                  <div
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                      isOpen
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="border-t border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-4 text-sm leading-relaxed text-[var(--cg-muted)]">
+                        {item.answer}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}

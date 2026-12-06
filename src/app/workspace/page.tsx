@@ -39,6 +39,8 @@ interface StoredSession {
   projectType: ProjectType;
   maskPii: boolean;
   analysis: AnalysisResponse | null;
+  auditedText: string | null;
+  auditedProjectType: ProjectType | null;
   activeHistoryId: string | null;
 }
 
@@ -47,6 +49,8 @@ const DEFAULT_SESSION: StoredSession = {
   projectType: "Auto-detect",
   maskPii: false,
   analysis: null,
+  auditedText: null,
+  auditedProjectType: null,
   activeHistoryId: null,
 };
 
@@ -82,6 +86,11 @@ function parseSession(raw: string | null): StoredSession {
         parsed.analysis && typeof parsed.analysis === "object"
           ? parsed.analysis
           : null,
+      auditedText:
+        typeof parsed.auditedText === "string" ? parsed.auditedText : null,
+      auditedProjectType: isValidProjectType(parsed.auditedProjectType)
+        ? parsed.auditedProjectType
+        : null,
       activeHistoryId:
         typeof parsed.activeHistoryId === "string"
           ? parsed.activeHistoryId
@@ -298,6 +307,8 @@ function WorkspaceContent() {
           projectType: projType,
           maskPii,
           analysis: payload,
+          auditedText: text,
+          auditedProjectType: projType,
           activeHistoryId: null,
         });
         setActiveTab("audit");
@@ -331,6 +342,8 @@ function WorkspaceContent() {
         rawText: oneLineSample.rawText,
         projectType: oneLineSample.projectType,
         analysis: null,
+        auditedText: null,
+        auditedProjectType: null,
         activeHistoryId: null,
       });
       void runAnalysis(
@@ -422,6 +435,8 @@ function WorkspaceContent() {
       projectType: entry.projectType,
       maskPii: entry.maskPii,
       analysis: entry.analysis,
+      auditedText: entry.rawText,
+      auditedProjectType: entry.projectType,
       activeHistoryId: entry.id,
     });
     setActiveTab("audit");
@@ -448,14 +463,30 @@ function WorkspaceContent() {
     session.maskPii ||
     session.analysis !== null;
 
+  const isStale = Boolean(
+    session.analysis &&
+      session.auditedText !== null &&
+      (session.rawText !== session.auditedText ||
+        session.projectType !== session.auditedProjectType)
+  );
+
   const handleSelectSample = (sample: SampleRequest) => {
     setErrorMessage(null);
+    const changed =
+      sample.rawText !== session.rawText ||
+      sample.projectType !== session.projectType;
     writeSession({
       ...session,
       rawText: sample.rawText,
       projectType: sample.projectType,
-      activeHistoryId: null,
+      analysis: changed ? null : session.analysis,
+      auditedText: changed ? null : session.auditedText,
+      auditedProjectType: changed ? null : session.auditedProjectType,
+      activeHistoryId: changed ? null : session.activeHistoryId,
     });
+    if (changed) {
+      setActiveTab("audit");
+    }
   };
 
   return (
@@ -490,6 +521,7 @@ function WorkspaceContent() {
               onSelectSample={handleSelectSample}
               maskPii={session.maskPii}
               isAnalyzing={isAnalyzing}
+              isStale={isStale}
               onAuditRequest={() =>
                 void runAnalysis(
                   session.rawText,
@@ -504,15 +536,24 @@ function WorkspaceContent() {
             <AuditResultsPane
               analysis={session.analysis}
               isAnalyzing={isAnalyzing}
+              isStale={isStale}
               errorMessage={errorMessage}
               activeTab={activeTab}
               onTabChange={setActiveTab}
+              onRefreshAudit={() =>
+                void runAnalysis(
+                  session.rawText,
+                  session.projectType,
+                  session.maskPii
+                )
+              }
               onSaveToHistory={handleSaveToHistory}
               isSavedInHistory={Boolean(session.activeHistoryId)}
               briefTabContent={
                 session.analysis ? (
                   <EditableBriefTab
                     brief={session.analysis.brief}
+                    selectedProjectType={session.projectType}
                     deliverables={session.analysis.deliverables}
                     onBriefChange={handleBriefChange}
                     onDeliverablesChange={handleDeliverablesChange}

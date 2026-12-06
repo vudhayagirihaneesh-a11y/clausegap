@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { AnalysisResponse, AuditItem, AuditStatus } from "@/types/clausegap";
 
 export type WorkspaceTab = "audit" | "brief" | "questions";
@@ -8,9 +8,11 @@ export type WorkspaceTab = "audit" | "brief" | "questions";
 export interface AuditResultsPaneProps {
   analysis: AnalysisResponse | null;
   isAnalyzing: boolean;
+  isStale?: boolean;
   errorMessage: string | null;
   activeTab: WorkspaceTab;
   onTabChange: (tab: WorkspaceTab) => void;
+  onRefreshAudit?: () => void;
   onSaveToHistory?: () => void;
   isSavedInHistory?: boolean;
   briefTabContent?: ReactNode;
@@ -145,8 +147,47 @@ function StatusBadge({ status }: { status: AuditStatus }) {
 function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset =
-    circumference - (Math.max(0, Math.min(100, readiness.score)) / 100) * circumference;
+  const targetScore = Math.max(0, Math.min(100, readiness.score));
+
+  const [ringScore, setRingScore] = useState(0);
+  const [displayScore, setDisplayScore] = useState(0);
+
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let frameId = 0;
+    let started = false;
+    const startTime = performance.now();
+    const durationMs = prefersReducedMotion || targetScore === 0 ? 0 : 700;
+
+    const tick = (now: number) => {
+      if (!started) {
+        started = true;
+        setRingScore(targetScore);
+      }
+
+      if (durationMs === 0) {
+        setDisplayScore(targetScore);
+        return;
+      }
+
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayScore(Math.round(eased * targetScore));
+
+      if (progress < 1) {
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [targetScore]);
+
+  const dashOffset = circumference - (ringScore / 100) * circumference;
 
   return (
     <div className="flex flex-wrap items-center gap-5">
@@ -173,8 +214,8 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-lg font-bold leading-none text-[var(--cg-ink-strong)]">
-            {readiness.score}
+          <span className="font-mono text-lg font-bold leading-none tabular-nums text-[var(--cg-ink-strong)]">
+            {displayScore}
           </span>
           <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--cg-muted)]">
             / 100
@@ -190,7 +231,7 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
           <span
             className={`rounded-sm border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${readiness.badgeClass}`}
           >
-            {readiness.score} / 100 — {readiness.label}
+            {displayScore} / 100 — {readiness.label}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--cg-muted)]">
@@ -217,9 +258,11 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
 export function AuditResultsPane({
   analysis,
   isAnalyzing,
+  isStale = false,
   errorMessage,
   activeTab,
   onTabChange,
+  onRefreshAudit,
   onSaveToHistory,
   isSavedInHistory = false,
   briefTabContent,
@@ -288,6 +331,7 @@ export function AuditResultsPane({
   }
 
   const readiness = computeScopeReadiness(analysis.auditItems);
+  const auditKey = `${analysis.mode}-${analysis.verification.totalClaims}-${analysis.verification.verifiedQuotes}-${analysis.maskedText.length}-${analysis.auditItems.map((item) => item.id).join(",")}`;
   const filteredItems =
     statusFilter === "all"
       ? analysis.auditItems
@@ -308,9 +352,29 @@ export function AuditResultsPane({
       aria-label="Audit results"
       className="flex flex-col rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
     >
+      {isStale && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-600/40 bg-amber-50 px-5 py-2.5 text-xs text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <span className="font-medium">
+            Input updated — click Audit Request to run a fresh audit.
+          </span>
+          {onRefreshAudit && (
+            <button
+              type="button"
+              onClick={onRefreshAudit}
+              className="rounded-sm border border-amber-800/40 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-950 transition-colors hover:border-amber-950 dark:border-amber-300/40 dark:bg-[#161B22] dark:text-amber-200"
+            >
+              Audit Now
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Top Scope Readiness Header */}
       <div className="flex flex-col gap-4 border-b border-[var(--cg-border)] p-5 sm:flex-row sm:items-center sm:justify-between">
-        <ScopeReadinessRing readiness={readiness} />
+        <ScopeReadinessRing key={auditKey} readiness={readiness} />
 
         {onSaveToHistory && (
           <button
@@ -430,8 +494,8 @@ export function AuditResultsPane({
               <div className="space-y-3">
                 {filteredItems.map((item, idx) => (
                   <article
-                    key={item.id}
-                    style={{ animationDelay: `${Math.min(idx, 10) * 50}ms` }}
+                    key={`${auditKey}-${statusFilter}-${item.id}`}
+                    style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
                     className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] p-4 ${
                       item.status === "missing"
                         ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
