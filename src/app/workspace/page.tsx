@@ -1,24 +1,45 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AuditResultsPane,
   type WorkspaceTab,
 } from "@/components/AuditResultsPane";
+import { ClientQuestionsTab } from "@/components/ClientQuestionsTab";
+import { EditableBriefTab } from "@/components/EditableBriefTab";
 import { HeaderBar } from "@/components/HeaderBar";
+import {
+  HistoryDrawer,
+  type SavedBriefEntry,
+} from "@/components/HistoryDrawer";
 import { RequestInputPane } from "@/components/RequestInputPane";
 import { SAMPLE_REQUESTS, type SampleRequest } from "@/data/samples";
+import { isFieldUnsettled } from "@/lib/exportBrief";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
-import type { AnalysisResponse } from "@/types/clausegap";
+import type {
+  AnalysisResponse,
+  BriefData,
+  Deliverable,
+  Question,
+} from "@/types/clausegap";
 
 const STORAGE_KEY = "clausegap.session.v1";
+const HISTORY_STORAGE_KEY = "clausegap.history.v1";
 
 interface StoredSession {
   rawText: string;
   projectType: ProjectType;
   maskPii: boolean;
   analysis: AnalysisResponse | null;
+  activeHistoryId: string | null;
 }
 
 const DEFAULT_SESSION: StoredSession = {
@@ -26,11 +47,17 @@ const DEFAULT_SESSION: StoredSession = {
   projectType: "Auto-detect",
   maskPii: false,
   analysis: null,
+  activeHistoryId: null,
 };
 
 let cachedRaw: string | null = null;
 let cachedSession: StoredSession = DEFAULT_SESSION;
 const sessionListeners = new Set<() => void>();
+
+let cachedHistoryRaw: string | null = null;
+let cachedHistory: SavedBriefEntry[] = [];
+const EMPTY_HISTORY: SavedBriefEntry[] = [];
+const historyListeners = new Set<() => void>();
 
 function isValidProjectType(value: unknown): value is ProjectType {
   return (
@@ -54,6 +81,10 @@ function parseSession(raw: string | null): StoredSession {
       analysis:
         parsed.analysis && typeof parsed.analysis === "object"
           ? parsed.analysis
+          : null,
+      activeHistoryId:
+        typeof parsed.activeHistoryId === "string"
+          ? parsed.activeHistoryId
           : null,
     };
   } catch {
@@ -124,6 +155,77 @@ function clearStoredSession() {
   sessionListeners.forEach((listener) => listener());
 }
 
+function getHistorySnapshot(): SavedBriefEntry[] {
+  if (typeof window === "undefined") {
+    return EMPTY_HISTORY;
+  }
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (raw === cachedHistoryRaw) {
+      return cachedHistory;
+    }
+    cachedHistoryRaw = raw;
+    if (!raw) {
+      cachedHistory = EMPTY_HISTORY;
+      return cachedHistory;
+    }
+    const parsed = JSON.parse(raw);
+    cachedHistory = Array.isArray(parsed) ? (parsed as SavedBriefEntry[]) : EMPTY_HISTORY;
+    return cachedHistory;
+  } catch {
+    return cachedHistory;
+  }
+}
+
+function getServerHistorySnapshot(): SavedBriefEntry[] {
+  return EMPTY_HISTORY;
+}
+
+function subscribeHistory(listener: () => void): () => void {
+  historyListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      historyListeners.delete(listener);
+    };
+  }
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === HISTORY_STORAGE_KEY) {
+      listener();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    historyListeners.delete(listener);
+    window.removeEventListener("storage", handleStorage);
+  };
+}
+
+function writeHistory(next: SavedBriefEntry[]) {
+  const serialized = JSON.stringify(next);
+  cachedHistoryRaw = serialized;
+  cachedHistory = next;
+  try {
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore storage quota errors.
+  }
+  historyListeners.forEach((listener) => listener());
+}
+
+function deriveEntryTitle(rawText: string, brief: BriefData): string {
+  if (!isFieldUnsettled(brief.projectTitle)) {
+    return brief.projectTitle.value.trim();
+  }
+  const firstLine = rawText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) {
+    return "Untitled Client Brief";
+  }
+  return firstLine.length > 52 ? `${firstLine.slice(0, 52)}...` : firstLine;
+}
+
 function WorkspaceContent() {
   const searchParams = useSearchParams();
   const sampleParam = searchParams.get("sample");
@@ -133,11 +235,30 @@ function WorkspaceContent() {
     getSessionSnapshot,
     getServerSnapshot
   );
+  const historyEntries = useSyncExternalStore(
+    subscribeHistory,
+    getHistorySnapshot,
+    getServerHistorySnapshot
+  );
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("audit");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   const autoSampleTriggered = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 2400);
+  }, []);
 
   const runAnalysis = useCallback(
     async (text: string, projType: ProjectType, maskPii: boolean) => {
@@ -177,6 +298,7 @@ function WorkspaceContent() {
           projectType: projType,
           maskPii,
           analysis: payload,
+          activeHistoryId: null,
         });
         setActiveTab("audit");
       } catch {
@@ -209,6 +331,7 @@ function WorkspaceContent() {
         rawText: oneLineSample.rawText,
         projectType: oneLineSample.projectType,
         analysis: null,
+        activeHistoryId: null,
       });
       void runAnalysis(
         oneLineSample.rawText,
@@ -218,6 +341,106 @@ function WorkspaceContent() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [sampleParam, runAnalysis]);
+
+  const syncActiveHistoryEntry = (
+    currentSession: StoredSession,
+    nextAnalysis: AnalysisResponse
+  ) => {
+    if (!currentSession.activeHistoryId) return;
+    const existing = getHistorySnapshot();
+    const idx = existing.findIndex(
+      (item) => item.id === currentSession.activeHistoryId
+    );
+    if (idx === -1) return;
+    const updated = [...existing];
+    updated[idx] = {
+      ...updated[idx],
+      title: deriveEntryTitle(currentSession.rawText, nextAnalysis.brief),
+      analysis: nextAnalysis,
+      savedAt: new Date().toISOString(),
+    };
+    writeHistory(updated);
+  };
+
+  const handleBriefChange = (nextBrief: BriefData) => {
+    if (!session.analysis) return;
+    const nextAnalysis: AnalysisResponse = {
+      ...session.analysis,
+      brief: nextBrief,
+    };
+    writeSession({ ...session, analysis: nextAnalysis });
+    syncActiveHistoryEntry(session, nextAnalysis);
+  };
+
+  const handleDeliverablesChange = (nextDeliverables: Deliverable[]) => {
+    if (!session.analysis) return;
+    const nextAnalysis: AnalysisResponse = {
+      ...session.analysis,
+      deliverables: nextDeliverables,
+    };
+    writeSession({ ...session, analysis: nextAnalysis });
+    syncActiveHistoryEntry(session, nextAnalysis);
+  };
+
+  const handleQuestionsChange = (nextQuestions: Question[]) => {
+    if (!session.analysis) return;
+    const nextAnalysis: AnalysisResponse = {
+      ...session.analysis,
+      questions: nextQuestions,
+    };
+    writeSession({ ...session, analysis: nextAnalysis });
+    syncActiveHistoryEntry(session, nextAnalysis);
+  };
+
+  const handleSaveToHistory = () => {
+    if (!session.analysis) return;
+    const existing = getHistorySnapshot();
+    const id = session.activeHistoryId ?? `brief-${Date.now()}`;
+    const entry: SavedBriefEntry = {
+      id,
+      savedAt: new Date().toISOString(),
+      title: deriveEntryTitle(session.rawText, session.analysis.brief),
+      rawText: session.rawText,
+      projectType: session.projectType,
+      maskPii: session.maskPii,
+      analysis: session.analysis,
+    };
+
+    const nextHistory = [entry, ...existing.filter((item) => item.id !== id)].slice(
+      0,
+      30
+    );
+    writeHistory(nextHistory);
+    writeSession({ ...session, activeHistoryId: id });
+    showToast("Saved to Briefs History");
+  };
+
+  const handleOpenHistoryEntry = (entry: SavedBriefEntry) => {
+    setErrorMessage(null);
+    writeSession({
+      rawText: entry.rawText,
+      projectType: entry.projectType,
+      maskPii: entry.maskPii,
+      analysis: entry.analysis,
+      activeHistoryId: entry.id,
+    });
+    setActiveTab("audit");
+  };
+
+  const handleDeleteHistoryEntry = (id: string) => {
+    const nextHistory = historyEntries.filter((entry) => entry.id !== id);
+    writeHistory(nextHistory);
+    if (session.activeHistoryId === id) {
+      writeSession({ ...session, activeHistoryId: null });
+    }
+  };
+
+  const handleClearHistory = () => {
+    writeHistory([]);
+    if (session.activeHistoryId) {
+      writeSession({ ...session, activeHistoryId: null });
+    }
+  };
 
   const hasSessionData =
     session.rawText.trim().length > 0 ||
@@ -231,6 +454,7 @@ function WorkspaceContent() {
       ...session,
       rawText: sample.rawText,
       projectType: sample.projectType,
+      activeHistoryId: null,
     });
   };
 
@@ -250,6 +474,8 @@ function WorkspaceContent() {
           clearStoredSession();
         }}
         hasSessionData={hasSessionData}
+        onOpenHistory={() => setHistoryOpen(true)}
+        historyCount={historyEntries.length}
       />
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
@@ -258,7 +484,7 @@ function WorkspaceContent() {
             <RequestInputPane
               rawText={session.rawText}
               onRawTextChange={(rawText) =>
-                writeSession({ ...session, rawText })
+                writeSession({ ...session, rawText, activeHistoryId: null })
               }
               projectType={session.projectType}
               onSelectSample={handleSelectSample}
@@ -281,6 +507,30 @@ function WorkspaceContent() {
               errorMessage={errorMessage}
               activeTab={activeTab}
               onTabChange={setActiveTab}
+              onSaveToHistory={handleSaveToHistory}
+              isSavedInHistory={Boolean(session.activeHistoryId)}
+              briefTabContent={
+                session.analysis ? (
+                  <EditableBriefTab
+                    brief={session.analysis.brief}
+                    deliverables={session.analysis.deliverables}
+                    onBriefChange={handleBriefChange}
+                    onDeliverablesChange={handleDeliverablesChange}
+                    onCopySuccess={(label) => showToast(`Copied! ${label}`)}
+                  />
+                ) : null
+              }
+              questionsTabContent={
+                session.analysis ? (
+                  <ClientQuestionsTab
+                    questions={session.analysis.questions}
+                    brief={session.analysis.brief}
+                    deliverables={session.analysis.deliverables}
+                    onQuestionsChange={handleQuestionsChange}
+                    onCopySuccess={(label) => showToast(`Copied! ${label}`)}
+                  />
+                ) : null
+              }
             />
           </div>
         </div>
@@ -291,6 +541,26 @@ function WorkspaceContent() {
           Your text stays in your browser (localStorage). Built for the BriefReady Project Brief Review track.
         </div>
       </footer>
+
+      <HistoryDrawer
+        open={historyOpen}
+        entries={historyEntries}
+        activeEntryId={session.activeHistoryId}
+        onClose={() => setHistoryOpen(false)}
+        onOpenEntry={handleOpenHistoryEntry}
+        onDeleteEntry={handleDeleteHistoryEntry}
+        onClearHistory={handleClearHistory}
+      />
+
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 rounded-sm border border-[#162A45] bg-[#162A45] px-4 py-2 font-mono text-xs font-medium text-white shadow-lg dark:border-slate-200 dark:bg-slate-100 dark:text-[#0E1117]"
+        >
+          {toastMessage}
+        </div>
+      )}
     </div>
   );
 }

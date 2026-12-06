@@ -1,0 +1,355 @@
+"use client";
+
+import { useState } from "react";
+import {
+  BRIEF_FIELD_META,
+  formatChecklistMarkdown,
+  formatMarkdownBrief,
+  isFieldUnsettled,
+} from "@/lib/exportBrief";
+import { PROJECT_TYPES } from "@/lib/rubrics";
+import {
+  TO_BE_CONFIRMED,
+  type BriefData,
+  type Deliverable,
+} from "@/types/clausegap";
+
+export interface EditableBriefTabProps {
+  brief: BriefData;
+  deliverables: Deliverable[];
+  onBriefChange: (nextBrief: BriefData) => void;
+  onDeliverablesChange: (nextDeliverables: Deliverable[]) => void;
+  onCopySuccess: (label: string) => void;
+}
+
+export function EditableBriefTab({
+  brief,
+  deliverables,
+  onBriefChange,
+  onDeliverablesChange,
+  onCopySuccess,
+}: EditableBriefTabProps) {
+  const [newTitle, setNewTitle] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+
+  const handleFieldValueChange = (
+    key: Exclude<keyof BriefData, "projectType">,
+    nextValue: string
+  ) => {
+    const existing = brief[key];
+    const trimmed = nextValue.trim();
+    const isUnsettled =
+      trimmed.length === 0 ||
+      trimmed.toLowerCase() === TO_BE_CONFIRMED.toLowerCase();
+
+    onBriefChange({
+      ...brief,
+      [key]: {
+        ...existing,
+        value: nextValue,
+        status: isUnsettled ? "to_be_confirmed" : "confirmed",
+      },
+    });
+  };
+
+  const handleToggleDeliverable = (id: string) => {
+    onDeliverablesChange(
+      deliverables.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item
+      )
+    );
+  };
+
+  const handleEditDeliverable = (
+    id: string,
+    patch: Partial<Pick<Deliverable, "title" | "description">>
+  ) => {
+    onDeliverablesChange(
+      deliverables.map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      )
+    );
+  };
+
+  const handleRemoveDeliverable = (id: string) => {
+    onDeliverablesChange(deliverables.filter((item) => item.id !== id));
+  };
+
+  const handleAddDeliverable = () => {
+    const title = newTitle.trim();
+    if (!title) return;
+
+    const newItem: Deliverable = {
+      id: `deliv-manual-${Date.now()}`,
+      title,
+      description: newDescription.trim(),
+      quote: "Added manually in workspace",
+      checked: false,
+    };
+
+    onDeliverablesChange([...deliverables, newItem]);
+    setNewTitle("");
+    setNewDescription("");
+  };
+
+  const handleCopy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onCopySuccess(label);
+    } catch {
+      // Clipboard API unavailable.
+    }
+  };
+
+  const completedCount = deliverables.filter((item) => item.checked).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] pb-3">
+        <div>
+          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            Structured Scope Brief
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--cg-muted)]">
+            Populated strictly from verified facts. Unsettled fields stay marked &ldquo;{TO_BE_CONFIRMED}&rdquo;.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              void handleCopy(
+                formatMarkdownBrief(brief, deliverables),
+                "Markdown Brief"
+              )
+            }
+            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] dark:hover:border-slate-400"
+          >
+            Copy Markdown Brief
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void handleCopy(
+                formatChecklistMarkdown(deliverables),
+                "Checklist"
+              )
+            }
+            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] dark:hover:border-slate-400"
+          >
+            Copy Checklist
+          </button>
+        </div>
+      </div>
+
+      {/* Project Type + Brief Fields */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <div className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 sm:col-span-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="brief-project-type"
+              className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]"
+            >
+              Project Type
+            </label>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--cg-muted)]">
+              Track
+            </span>
+          </div>
+          <select
+            id="brief-project-type"
+            value={brief.projectType}
+            onChange={(event) =>
+              onBriefChange({ ...brief, projectType: event.target.value })
+            }
+            className="mt-1.5 h-9 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 text-sm font-medium text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+          >
+            {PROJECT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {BRIEF_FIELD_META.map(({ key, label, multiline }) => {
+          const field = brief[key];
+          const unsettled = isFieldUnsettled(field);
+          const inputId = `brief-field-${key}`;
+
+          return (
+            <div
+              key={key}
+              className={`rounded-sm border p-3 ${
+                multiline ? "sm:col-span-2" : ""
+              } ${
+                unsettled
+                  ? "border-amber-600/35 bg-[var(--cg-subtle)] dark:border-amber-400/35"
+                  : "border-[var(--cg-border)] bg-[var(--cg-surface)]"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor={inputId}
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]"
+                >
+                  {label}
+                </label>
+                {unsettled ? (
+                  <span className="rounded-sm border border-amber-700/35 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
+                    To be confirmed
+                  </span>
+                ) : (
+                  <span className="rounded-sm border border-emerald-700/30 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    Confirmed
+                  </span>
+                )}
+              </div>
+
+              {multiline ? (
+                <textarea
+                  id={inputId}
+                  rows={2}
+                  value={field.value}
+                  onChange={(event) =>
+                    handleFieldValueChange(key, event.target.value)
+                  }
+                  placeholder={TO_BE_CONFIRMED}
+                  className="mt-2 w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+                />
+              ) : (
+                <input
+                  id={inputId}
+                  type="text"
+                  value={field.value}
+                  onChange={(event) =>
+                    handleFieldValueChange(key, event.target.value)
+                  }
+                  placeholder={TO_BE_CONFIRMED}
+                  className="mt-2 h-9 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+                />
+              )}
+
+              {field.quote && (
+                <p className="mt-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
+                  Source:{" "}
+                  <span className="highlight-marker">&ldquo;{field.quote}&rdquo;</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Confirmed-Only Deliverables Checklist */}
+      <div className="space-y-3 border-t border-[var(--cg-border)] pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+              Confirmed Deliverables Checklist
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--cg-muted)]">
+              Only deliverables backed by verified quotes appear automatically. Edit, check off, or add items below.
+            </p>
+          </div>
+          <span className="font-mono text-xs text-[var(--cg-muted)]">
+            {completedCount}/{deliverables.length} checked
+          </span>
+        </div>
+
+        {deliverables.length === 0 ? (
+          <div className="rounded-sm border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-4 text-xs text-[var(--cg-muted)]">
+            No confirmed deliverables were extracted from the client message yet. Add one manually below or ask clarification questions first.
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {deliverables.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
+              >
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(item.checked)}
+                    onChange={() => handleToggleDeliverable(item.id)}
+                    aria-label={`Mark ${item.title} complete`}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#162A45]"
+                  />
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <input
+                      type="text"
+                      value={item.title}
+                      onChange={(event) =>
+                        handleEditDeliverable(item.id, {
+                          title: event.target.value,
+                        })
+                      }
+                      aria-label="Deliverable title"
+                      className={`w-full rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-[var(--cg-ink-strong)] hover:border-[var(--cg-border)] focus:border-[#162A45] focus:bg-[var(--cg-subtle)] focus:outline-none ${
+                        item.checked ? "line-through opacity-60" : ""
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      value={item.description}
+                      onChange={(event) =>
+                        handleEditDeliverable(item.id, {
+                          description: event.target.value,
+                        })
+                      }
+                      placeholder="Optional deliverable note..."
+                      aria-label="Deliverable description"
+                      className="w-full rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-[var(--cg-muted)] hover:border-[var(--cg-border)] focus:border-[#162A45] focus:bg-[var(--cg-subtle)] focus:outline-none"
+                    />
+                    <p className="px-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
+                      Quote: &ldquo;{item.quote}&rdquo;
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveDeliverable(item.id)}
+                    aria-label={`Remove ${item.title}`}
+                    className="rounded-sm border border-[var(--cg-border)] px-2 py-1 font-mono text-[11px] text-[var(--cg-muted)] transition-colors hover:border-[#DC2626] hover:text-[#DC2626] dark:hover:border-red-400 dark:hover:text-red-400"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-col gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] p-3 sm:flex-row sm:items-center">
+          <input
+            type="text"
+            value={newTitle}
+            onChange={(event) => setNewTitle(event.target.value)}
+            placeholder="New confirmed deliverable..."
+            aria-label="New deliverable title"
+            className="h-9 flex-1 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none"
+          />
+          <input
+            type="text"
+            value={newDescription}
+            onChange={(event) => setNewDescription(event.target.value)}
+            placeholder="Details (optional)"
+            aria-label="New deliverable details"
+            className="h-9 flex-1 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleAddDeliverable}
+            disabled={!newTitle.trim()}
+            className="h-9 shrink-0 rounded-sm border border-[#162A45] bg-[#162A45] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-surface)] disabled:text-[var(--cg-muted)] dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+          >
+            + Add Item
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
