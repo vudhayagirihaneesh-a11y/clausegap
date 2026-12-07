@@ -219,7 +219,7 @@ function splitSegments(text: string): TextSegment[] {
     }
 
     const parts = cleanedLine
-      .split(/(?<=[.!?])\s+/)
+      .split(/(?<=[.!?])(?<!\bRs\.)\s+/i)
       .map((part) => part.trim())
       .filter(Boolean);
 
@@ -456,15 +456,17 @@ export function analyzeOffline(
   }
 
   // 4. Detect explicit budget (only from non-injection segments)
-  const budgetSegment = safeSegments.find((s) =>
-    /(?:[$€£₹]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*[kK])?|\b\d[\d,]+\s*(?:USD|EUR|GBP|INR)\b)/i.test(
-      s.text
-    )
+  const currencyAmount =
+    "(?:(?:[$€£₹]|\\b(?:Rs\\.|(?:Rs|INR|USD|EUR|GBP)\\b))\\s*\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:[kKlL]|lakhs?|cr|crores?)\\b)?|\\b\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:[kKlL]|lakhs?|cr|crores?)\\b)?\\s*(?:USD|EUR|GBP|INR)\\b)";
+  const budgetDetectRegex = new RegExp(currencyAmount, "i");
+  const budgetMatchRegex = new RegExp(
+    `(?:around\\s+|capped\\s+at\\s+|up\\s+to\\s+)?${currencyAmount}(?:\\s*[-–to]+\\s*${currencyAmount})?`,
+    "i"
   );
+
+  const budgetSegment = safeSegments.find((s) => budgetDetectRegex.test(s.text));
   if (budgetSegment) {
-    const amountMatch = budgetSegment.text.match(
-      /(?:around\s+|capped\s+at\s+|up\s+to\s+)?(?:[$€£₹]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*[kK])?(?:\s*[-–to]+\s*[$€£₹]?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*[kK])?)?|\d[\d,]+\s*(?:USD|EUR|GBP|INR))/i
-    );
+    const amountMatch = budgetSegment.text.match(budgetMatchRegex);
     if (amountMatch) {
       const budgetQuote = amountMatch[0].trim();
       const hasBudgetScopeTension =

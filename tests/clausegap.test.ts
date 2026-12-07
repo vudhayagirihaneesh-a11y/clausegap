@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/analyze/route";
+import { GET as healthGET } from "@/app/api/health/route";
 import { SAMPLE_REQUESTS } from "@/data/samples";
 import { analyzeOffline } from "@/lib/offlineFallback";
 import { maskClientPii } from "@/lib/pii";
@@ -38,6 +39,7 @@ describe("ClauseGap Core Pipeline", () => {
   const originalGroqKey = process.env.GROQ_API_KEY;
 
   afterEach(() => {
+    vi.restoreAllMocks();
     if (originalGeminiKey === undefined) {
       delete process.env.GEMINI_API_KEY;
     } else {
@@ -490,5 +492,197 @@ describe("ClauseGap Core Pipeline", () => {
       "5-page marketing website",
       "Appointment inquiry form",
     ]);
+  });
+
+  it("returns HTTP 200 with ok status and clausegap service metadata from GET /api/health", async () => {
+    const res = await healthGET();
+    expect(res.status).toBe(200);
+
+    const payload = (await res.json()) as {
+      status: string;
+      service: string;
+      timestamp: string;
+    };
+    expect(payload.status).toBe("ok");
+    expect(payload.service).toBe("clausegap");
+    expect(typeof payload.timestamp).toBe("string");
+    expect(Number.isNaN(Date.parse(payload.timestamp))).toBe(false);
+  });
+
+  it("handles >8,000-character input gracefully in POST /api/analyze without crashing", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+
+    const longRequestText =
+      "Need a 4-page marketing website with a contact form and budget $2,500. " +
+      "Additional project context. ".repeat(400);
+    expect(longRequestText.length).toBeGreaterThan(8000);
+
+    const req = new Request("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rawText: longRequestText,
+        projectType: "Marketing Website",
+        maskPii: false,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnalysisResponse;
+    expect(body.maskedText.length).toBeLessThanOrEqual(8000);
+    expect(body.verification.blockedClaims).toBe(0);
+    expect(body.questions.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("falls back cleanly to offline_fallback when an external LLM returns malformed/non-JSON output", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    delete process.env.GROQ_API_KEY;
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: "Sure! Here is the summary: {not-valid-json" }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const req = new Request("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rawText: "Need a modern website with a contact form by May 10.",
+        projectType: "Marketing Website",
+        maskPii: false,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnalysisResponse;
+    expect(body.mode).toBe("offline_fallback");
+    expect(body.verification.blockedClaims).toBe(0);
+    expect(body.questions.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("parses multiple Indian currency formats (₹25k, Rs. 1.5L, INR 40,000) accurately in analyzeOffline()", () => {
+    const cases = [
+      { text: "Build a bakery site. Budget is ₹25k.", expected: "₹25k" },
+      { text: "Need a clinic portal. Budget around Rs. 1.5L.", expected: "Rs. 1.5L" },
+      { text: "Redesign our landing page with budget INR 40,000.", expected: "INR 40,000" },
+    ];
+
+    for (const item of cases) {
+      const result = analyzeOffline(item.text, "Auto-detect", true);
+      expect(result.brief.budget.status).toBe("confirmed");
+      expect(result.brief.budget.value).toContain(item.expected);
+      expect(result.brief.budget.quote).toContain(item.expected);
+      expect(result.verification.blockedClaims).toBe(0);
+    }
+  });
+
+  it("never promotes an Unclear item into deliverables even if the LLM included it", () => {
+    const rawText = "Build a sleek dashboard quickly with analytics.";
+    const synthetic = buildSyntheticResponse({
+      maskedText: rawText,
+      auditItems: [
+        {
+          id: "unclear-sleek",
+          category: "Ambiguous Requirement",
+          label: "Sleek dashboard",
+          status: "unclear",
+          summary: "Subjective styling description",
+          quote: "sleek dashboard",
+        },
+      ],
+      deliverables: [
+        {
+          id: "deliv-sleek",
+          title: "Sleek Dashboard",
+          description: "Dashboard UI",
+          quote: "sleek dashboard",
+        },
+      ],
+    });
+
+    const verified = verifyAnalysis(rawText, synthetic, "Web App");
+    expect(verified.deliverables).toHaveLength(0);
+    expect(
+      verified.auditItems.some(
+        (item) => item.id === "unclear-sleek" && item.status === "unclear"
+      )
+    ).toBe(true);
+  });
+
+  it("preserves To be confirmed boundaries on completely ungrounded responses (blockedClaims === totalClaims)", () => {
+    const rawText = "Can you help with a new site?";
+    const synthetic = buildSyntheticResponse({
+      maskedText: rawText,
+      auditItems: [
+        {
+          id: "hallucinated-pages",
+          category: "Scope & Deliverables",
+          label: "Page count",
+          status: "confirmed",
+          summary: "8-page corporate site",
+          quote: "We need an 8-page corporate site",
+        },
+        {
+          id: "hallucinated-timeline",
+          category: "Timeline",
+          label: "Launch date",
+          status: "unclear",
+          summary: "Launch next month",
+          quote: "Launch by June 30",
+        },
+      ],
+      deliverables: [
+        {
+          id: "hallucinated-deliv",
+          title: "8-page site",
+          description: "Corporate pages",
+          quote: "8-page corporate site",
+        },
+      ],
+      brief: {
+        ...buildSyntheticResponse().brief,
+        budget: {
+          value: "$12,000",
+          status: "confirmed",
+          quote: "Approved budget is $12,000",
+        },
+        timeline: {
+          value: "June 30",
+          status: "confirmed",
+          quote: "Launch by June 30",
+        },
+      },
+    });
+
+    const verified = verifyAnalysis(rawText, synthetic, "Marketing Website");
+    expect(verified.verification.totalClaims).toBeGreaterThan(0);
+    expect(verified.verification.verifiedQuotes).toBe(0);
+    expect(verified.verification.blockedClaims).toBe(
+      verified.verification.totalClaims
+    );
+    expect(verified.deliverables).toHaveLength(0);
+    expect(verified.brief.budget).toEqual({
+      value: TO_BE_CONFIRMED,
+      status: "to_be_confirmed",
+      quote: null,
+    });
+    expect(verified.brief.timeline).toEqual({
+      value: TO_BE_CONFIRMED,
+      status: "to_be_confirmed",
+      quote: null,
+    });
   });
 });

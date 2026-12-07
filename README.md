@@ -46,7 +46,7 @@ ClauseGap turns messy, ambiguous client messages into an audited project brief b
 
 ### Automated Tests & Checks
 
-- Run the Vitest suite (`13` passing tests in `tests/clausegap.test.ts` covering 1-line vague inputs, Layer 3 fabricated-quote blocking, curly-quote/whitespace normalization, prompt-injection defense, PII masking, offline fallback guarantees, edge cases, and `/api/analyze` validation):
+- Run the Vitest suite (`20` passing tests in `tests/clausegap.test.ts` covering 1-line vague inputs, Layer 3 fabricated-quote blocking, curly-quote/whitespace normalization, prompt-injection defense, PII masking, Indian currency parsing, offline fallback guarantees, edge cases, `/api/health`, and `/api/analyze` fallback/validation):
   ```bash
   npm test
   ```
@@ -63,7 +63,7 @@ See [docs/user-testing.md](docs/user-testing.md) for the Round 2 live QA testing
 
 - **Haneesh Vudhayagiri** (AI Engine & Backend): Designed the `ClauseGap` types, `/api/analyze` 3-tier Gemini/Groq/offline pipeline, Layer 3 quote substring verifier, deterministic offline analyzer, and prompt-injection guards.
 - **Jayathi Naidu** (Frontend & UX): Built the editorial Home landing page, `/workspace` split-pane UI, editable brief and checklist tabs, copyable client questions, light/dark theme toggle, and `localStorage` session history drawer.
-- **Vignesh Vasanth** (QA, Testing & Research): Authored the vague-term lexicon, project-type omission rubrics, 4 judge-ready sample requests, 13-test Vitest suite, and Round 2 live QA testing log.
+- **Vignesh Vasanth** (QA, Testing & Research): Authored the vague-term lexicon, project-type omission rubrics, 4 judge-ready sample requests, 20-test Vitest suite, `/api/health` check, and Round 2 live QA testing log.
 
 ## Known Limitations (Honest Round 2 State)
 

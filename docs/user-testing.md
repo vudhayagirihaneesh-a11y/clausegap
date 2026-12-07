@@ -2,7 +2,7 @@
 
 **Tester / QA Lead:** Vignesh Vasanth  
 **Environment Tested:** `https://clausegap.vercel.app/` (Round 2 production deployment) and local `npm test` / `npm run build` verification  
-**Automated Test Baseline:** 13/13 Vitest specs passing (`tests/clausegap.test.ts`)
+**Automated Test Baseline:** 20/20 Vitest specs passing (`tests/clausegap.test.ts`)
 
 ---
 
@@ -37,3 +37,7 @@ Each scenario below was run on `/workspace` against the live deployment, inspect
 4. **Left request pane scrolled out of view on long audit lists + sticky navbar anchor overlap**
    - **Observed issue:** When a brief produced many audit cards in the right column, the left request input pane scrolled off-screen on desktop, requiring constant scrolling back up to inspect source text. On the home landing page, anchor links jumped under the sticky header bar.
    - **Fix (`b0d6f43`):** Made the desktop request pane sticky in `src/app/workspace/page.tsx`, tightened card spacing in `src/components/AuditResultsPane.tsx`, and added `scroll-mt-20` offsets to section anchors in `src/components/HomeLanding.tsx`.
+
+5. **Abbreviated `Rs.` currency split sentence segment in offline fallback**
+   - **Observed issue:** During expanded Indian currency testing (`₹25k`, `Rs. 1.5L`, `INR 40,000`), `splitSegments` in `src/lib/offlineFallback.ts` treated the period in `Rs.` as a sentence break and missed `Rs.` / `INR` prefix formats.
+   - **Fix:** Updated sentence splitting in `src/lib/offlineFallback.ts` with a negative lookbehind for `Rs.` and expanded budget detection to support `₹25k`, `Rs. 1.5L`, and `INR 40,000` alongside existing currencies, covered by the 20-test Vitest suite and `/api/health` readiness check.
