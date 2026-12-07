@@ -198,6 +198,28 @@ interface RequiredOmissionSlot {
   isBriefConfirmed?: (brief: BriefData) => boolean;
 }
 
+const BUDGET_PATTERN = /\b(budget|pricing|price\s*range|cost|fee|cap)\b/i;
+const TIMELINE_PATTERN =
+  /\b(target\s*deadline|launch\s*date|deadline|timeline|target\s*timeframe|schedule|delivery\s*date)\b/i;
+const REVISIONS_PATTERN =
+  /\b(revision\s*rounds?|revisions?|feedback\s*cycles?|revision\s*policy)\b/i;
+const COPY_OWNERSHIP_PATTERN =
+  /\b(content\s*(?:&|and)?\s*copy|copy\s*ownership|content\s*ownership|copywriting|seed\s*data|messaging\s*(?:&|and)?\s*brand\s*copy|final\s*text|copy\s*(?:&|and)\s*imagery)\b/i;
+const BRAND_ASSETS_PATTERN =
+  /\b(brand\s*(?:assets?|guidelines?|kit)|existing\s*assets?|visual\s*assets?|design\s*inputs?|logo\s*files?|design\s*assets?)\b/i;
+const AUDIENCE_PATTERN =
+  /\b(target\s*audience|audience|end\s*users?|user\s*persona|demographics?)\b/i;
+const GOALS_PATTERN =
+  /\b(goals?|objectives?|business\s*outcomes?|purpose|kpi)\b/i;
+const SCOPE_OUT_PATTERN =
+  /\b(out[\s-]*of[\s-]*scope|scope\s*out|exclusions?|excluded|not\s*included)\b/i;
+const PROJECT_TITLE_PATTERN =
+  /\b(project\s*title|project\s*name|client\s*name|brand\s*name)\b/i;
+const HOSTING_PATTERN =
+  /\b(hosting|deployment|domain\s*(?:&|and)?\s*dns|ci\/cd|asset\s*hosting|file\s*handoff)\b/i;
+const DONE_CRITERIA_PATTERN =
+  /\b(definition\s*of\s*done|launch\s*&\s*qa|qa\s*criteria|acceptance\s*criteria|production\s*acceptance|license\s*sign-off)\b/i;
+
 const RUBRIC_SLOT_MATCHERS: Record<
   string,
   {
@@ -219,8 +241,7 @@ const RUBRIC_SLOT_MATCHERS: Record<
       /\b(core\s*(?:website\s*|app\s*|brand\s*)?(?:features?|functionality|deliverables?)|functional\s*scope|features?\s*(?:&|and)\s*integrations?|required\s*features?|feature\s*list|key\s*features?)\b/i,
   },
   "content-copy-ownership": {
-    pattern:
-      /\b(content\s*(?:&|and)?\s*copy|copy\s*ownership|content\s*ownership|copywriting|seed\s*data|messaging\s*(?:&|and)?\s*brand\s*copy|final\s*text|copy\s*(?:&|and)\s*imagery)\b/i,
+    pattern: COPY_OWNERSHIP_PATTERN,
     isBriefConfirmed: (brief) =>
       brief.clientDependencies.status === "confirmed" &&
       /\b(copy|content|text|copywriting)\b/i.test(
@@ -228,8 +249,7 @@ const RUBRIC_SLOT_MATCHERS: Record<
       ),
   },
   "brand-assets": {
-    pattern:
-      /\b(brand\s*(?:assets?|guidelines?|kit)|existing\s*assets?|visual\s*assets?|design\s*inputs?|logo\s*files?|design\s*assets?)\b/i,
+    pattern: BRAND_ASSETS_PATTERN,
     isBriefConfirmed: (brief) =>
       brief.clientDependencies.status === "confirmed" &&
       /\b(brand|logo|assets?|fonts?|guidelines)\b/i.test(
@@ -237,24 +257,241 @@ const RUBRIC_SLOT_MATCHERS: Record<
       ),
   },
   "target-deadline": {
-    pattern:
-      /\b(target\s*deadline|launch\s*date|deadline|timeline|target\s*timeframe|schedule|delivery\s*date)\b/i,
+    pattern: TIMELINE_PATTERN,
     isBriefConfirmed: (brief) => brief.timeline.status === "confirmed",
   },
   "revision-rounds": {
-    pattern:
-      /\b(revision\s*rounds?|revisions?|feedback\s*cycles?|revision\s*policy)\b/i,
+    pattern: REVISIONS_PATTERN,
     isBriefConfirmed: (brief) => brief.revisionsPolicy.status === "confirmed",
   },
   "hosting-deployment": {
-    pattern:
-      /\b(hosting|deployment|domain\s*(?:&|and)?\s*dns|ci\/cd|asset\s*hosting|file\s*handoff)\b/i,
+    pattern: HOSTING_PATTERN,
   },
   "definition-of-done": {
-    pattern:
-      /\b(definition\s*of\s*done|launch\s*&\s*qa|qa\s*criteria|acceptance\s*criteria|production\s*acceptance|license\s*sign-off)\b/i,
+    pattern: DONE_CRITERIA_PATTERN,
   },
 };
+
+function isNonDeliverableMetaItem(item: AuditItem): boolean {
+  const haystack = `${item.id} ${item.category} ${item.label}`;
+  return (
+    BUDGET_PATTERN.test(haystack) ||
+    TIMELINE_PATTERN.test(haystack) ||
+    REVISIONS_PATTERN.test(haystack) ||
+    COPY_OWNERSHIP_PATTERN.test(haystack) ||
+    BRAND_ASSETS_PATTERN.test(haystack) ||
+    AUDIENCE_PATTERN.test(haystack) ||
+    GOALS_PATTERN.test(haystack) ||
+    SCOPE_OUT_PATTERN.test(haystack) ||
+    PROJECT_TITLE_PATTERN.test(haystack) ||
+    HOSTING_PATTERN.test(haystack) ||
+    DONE_CRITERIA_PATTERN.test(haystack)
+  );
+}
+
+function deriveConfirmedValue(item: AuditItem): string {
+  const quote = item.quote ?? "";
+  const summary = item.summary.trim();
+  if (!summary || summary.toLowerCase() === TO_BE_CONFIRMED.toLowerCase()) {
+    return quote;
+  }
+  return summary.replace(
+    /^(?:Stated budget|Target date stated|Target timeframe|Included revisions|Explicit scope count):\s*/i,
+    ""
+  );
+}
+
+/**
+ * Ensures verified `Confirmed` audit items stay 100% consistent with `brief`
+ * and `deliverables` when the model left corresponding brief fields as
+ * `"To be confirmed"` or omitted verified deliverables.
+ */
+function syncConfirmedToBriefAndDeliverables(
+  auditItems: AuditItem[],
+  brief: BriefData,
+  deliverables: Deliverable[]
+): { brief: BriefData; deliverables: Deliverable[] } {
+  const syncedBrief: BriefData = { ...brief };
+  const syncedDeliverables: Deliverable[] = [...deliverables];
+
+  const confirmedItems = auditItems.filter(
+    (item): item is AuditItem & { quote: string } =>
+      item.status === "confirmed" && typeof item.quote === "string" && item.quote.length > 0
+  );
+
+  const hasTimelineConflict = auditItems.some(
+    (item) =>
+      item.status === "unclear" &&
+      /\b(timeline\s*conflict|conflicting.*deadline|target\s*deadline)\b/i.test(
+        `${item.category} ${item.label}`
+      )
+  );
+
+  const scopeCandidates: Array<AuditItem & { quote: string }> = [];
+
+  for (const item of confirmedItems) {
+    const haystack = `${item.id} ${item.category} ${item.label}`;
+
+    if (
+      syncedBrief.budget.status !== "confirmed" &&
+      BUDGET_PATTERN.test(haystack)
+    ) {
+      syncedBrief.budget = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.timeline.status !== "confirmed" &&
+      !hasTimelineConflict &&
+      TIMELINE_PATTERN.test(haystack)
+    ) {
+      syncedBrief.timeline = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.revisionsPolicy.status !== "confirmed" &&
+      REVISIONS_PATTERN.test(haystack)
+    ) {
+      syncedBrief.revisionsPolicy = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.clientDependencies.status !== "confirmed" &&
+      (COPY_OWNERSHIP_PATTERN.test(haystack) ||
+        BRAND_ASSETS_PATTERN.test(haystack))
+    ) {
+      syncedBrief.clientDependencies = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.targetAudience.status !== "confirmed" &&
+      AUDIENCE_PATTERN.test(haystack)
+    ) {
+      syncedBrief.targetAudience = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.goals.status !== "confirmed" &&
+      GOALS_PATTERN.test(haystack)
+    ) {
+      syncedBrief.goals = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.scopeOut.status !== "confirmed" &&
+      SCOPE_OUT_PATTERN.test(haystack)
+    ) {
+      syncedBrief.scopeOut = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (
+      syncedBrief.projectTitle.status !== "confirmed" &&
+      PROJECT_TITLE_PATTERN.test(haystack)
+    ) {
+      syncedBrief.projectTitle = {
+        value: deriveConfirmedValue(item),
+        status: "confirmed",
+        quote: item.quote,
+      };
+      continue;
+    }
+
+    if (!isNonDeliverableMetaItem(item)) {
+      scopeCandidates.push(item);
+    }
+  }
+
+  // Sync confirmed deliverables that were omitted from `deliverables`
+  const existingTitles = new Set(
+    syncedDeliverables.map((d) => d.title.trim().toLowerCase())
+  );
+  const existingQuotes = syncedDeliverables.map((d) =>
+    normalizeForQuoteMatch(d.quote)
+  );
+  const existingIds = new Set(syncedDeliverables.map((d) => d.id));
+
+  for (const item of scopeCandidates) {
+    const title = item.label.trim() || item.quote;
+    const normTitle = title.toLowerCase();
+    const quoteCovered = isQuoteBackedByConfirmed(item.quote, existingQuotes);
+    if (existingTitles.has(normTitle) || quoteCovered) {
+      continue;
+    }
+
+    let id = `deliv-sync-${syncedDeliverables.length + 1}`;
+    let suffix = 2;
+    while (existingIds.has(id)) {
+      id = `deliv-sync-${syncedDeliverables.length + 1}-${suffix}`;
+      suffix += 1;
+    }
+    existingIds.add(id);
+    existingTitles.add(normTitle);
+    existingQuotes.push(normalizeForQuoteMatch(item.quote));
+
+    syncedDeliverables.push({
+      id,
+      title,
+      description: deriveConfirmedValue(item),
+      quote: item.quote,
+    });
+  }
+
+  // Sync brief.scopeIn if left unsettled while confirmed scope/deliverables exist
+  if (syncedBrief.scopeIn.status !== "confirmed") {
+    if (scopeCandidates.length > 0) {
+      const combinedScope = scopeCandidates
+        .map((item) => deriveConfirmedValue(item))
+        .join("; ");
+      syncedBrief.scopeIn = {
+        value: combinedScope,
+        status: "confirmed",
+        quote: scopeCandidates[0].quote,
+      };
+    } else if (syncedDeliverables.length > 0) {
+      syncedBrief.scopeIn = {
+        value: syncedDeliverables.map((d) => d.title).join(", "),
+        status: "confirmed",
+        quote: syncedDeliverables[0].quote,
+      };
+    }
+  }
+
+  return { brief: syncedBrief, deliverables: syncedDeliverables };
+}
 
 function appendMissingRubricItems(
   auditItems: AuditItem[],
@@ -286,7 +523,7 @@ function appendMissingRubricItems(
       "No target budget, price ceiling, or payment terms are stated in the client message.",
     whyItMatters:
       "Without a confirmed budget range, scope recommendations and estimates risk major misalignment.",
-    pattern: /\b(budget|pricing|price\s*range|cost|fee|cap)\b/i,
+    pattern: BUDGET_PATTERN,
     isBriefConfirmed: (b) => b.budget.status === "confirmed",
   });
 
@@ -639,6 +876,13 @@ export function verifyAnalysis(
     });
   }
 
+  const { brief: syncedBrief, deliverables: syncedDeliverables } =
+    syncConfirmedToBriefAndDeliverables(
+      verifiedAuditItems,
+      verifiedBrief,
+      verifiedDeliverables
+    );
+
   const explicitProjectType =
     typeof projectType === "string" && projectType.trim().length > 0
       ? projectType.trim()
@@ -646,14 +890,14 @@ export function verifyAnalysis(
   const resolvedProjectType =
     explicitProjectType && explicitProjectType !== "Auto-detect"
       ? explicitProjectType
-      : verifiedBrief.projectType && verifiedBrief.projectType !== "Auto-detect"
-        ? verifiedBrief.projectType
-        : explicitProjectType ?? verifiedBrief.projectType ?? "Auto-detect";
+      : syncedBrief.projectType && syncedBrief.projectType !== "Auto-detect"
+        ? syncedBrief.projectType
+        : explicitProjectType ?? syncedBrief.projectType ?? "Auto-detect";
 
   const finalAuditItems = appendMissingRubricItems(
     verifiedAuditItems,
-    verifiedBrief,
-    verifiedDeliverables,
+    syncedBrief,
+    syncedDeliverables,
     resolvedProjectType
   );
 
@@ -667,8 +911,8 @@ export function verifyAnalysis(
     maskedText:
       typeof analysis.maskedText === "string" ? analysis.maskedText : rawText,
     auditItems: finalAuditItems,
-    brief: verifiedBrief,
-    deliverables: verifiedDeliverables,
+    brief: syncedBrief,
+    deliverables: syncedDeliverables,
     questions: verifiedQuestions,
   };
 }

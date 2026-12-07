@@ -409,4 +409,86 @@ describe("ClauseGap Core Pipeline", () => {
     expect(body.deliverables).toHaveLength(0);
     expect(body.verification.blockedClaims).toBe(0);
   });
+
+  it("syncs verified confirmed audit items into unsettled brief fields and deliverables", () => {
+    const rawText = [
+      "We need a 5-page marketing website with an appointment inquiry form.",
+      "Our budget is ₹45,000, launch by June 15, and 2 rounds of revisions included.",
+    ].join("\n");
+
+    const synthetic = buildSyntheticResponse({
+      maskedText: rawText,
+      auditItems: [
+        {
+          id: "c-budget",
+          category: "Commercial Terms",
+          label: "Stated budget",
+          status: "confirmed",
+          summary: "₹45,000",
+          quote: "budget is ₹45,000",
+        },
+        {
+          id: "c-pages",
+          category: "Scope & Deliverables",
+          label: "5-page marketing website",
+          status: "confirmed",
+          summary: "5-page marketing website",
+          quote: "5-page marketing website",
+        },
+        {
+          id: "c-form",
+          category: "Functional Scope",
+          label: "Appointment inquiry form",
+          status: "confirmed",
+          summary: "Appointment inquiry form",
+          quote: "appointment inquiry form",
+        },
+        {
+          id: "c-timeline",
+          category: "Timeline",
+          label: "Target deadline",
+          status: "confirmed",
+          summary: "June 15",
+          quote: "launch by June 15",
+        },
+        {
+          id: "c-revisions",
+          category: "Commercial Terms",
+          label: "Revision rounds",
+          status: "confirmed",
+          summary: "2 rounds of revisions",
+          quote: "2 rounds of revisions included",
+        },
+      ],
+      deliverables: [],
+    });
+
+    const verified = verifyAnalysis(rawText, synthetic, "Marketing Website");
+
+    expect(verified.brief.budget.status).toBe("confirmed");
+    expect(verified.brief.budget.value).toBe("₹45,000");
+    expect(verified.brief.budget.quote).toBe("budget is ₹45,000");
+
+    expect(verified.brief.timeline.status).toBe("confirmed");
+    expect(verified.brief.timeline.value).toBe("June 15");
+    expect(verified.brief.timeline.quote).toBe("launch by June 15");
+
+    expect(verified.brief.revisionsPolicy.status).toBe("confirmed");
+    expect(verified.brief.revisionsPolicy.value).toBe("2 rounds of revisions");
+
+    expect(verified.brief.scopeIn.status).toBe("confirmed");
+    expect(verified.brief.scopeIn.value).toContain("5-page marketing website");
+    expect(verified.brief.scopeIn.value).toContain("Appointment inquiry form");
+
+    // Unmentioned fields remain strictly "To be confirmed"
+    expect(verified.brief.scopeOut.value).toBe(TO_BE_CONFIRMED);
+    expect(verified.brief.goals.value).toBe(TO_BE_CONFIRMED);
+
+    // Deliverables include concrete deliverables only (never budget/timeline/revisions)
+    expect(verified.deliverables).toHaveLength(2);
+    expect(verified.deliverables.map((d) => d.title)).toEqual([
+      "5-page marketing website",
+      "Appointment inquiry form",
+    ]);
+  });
 });
