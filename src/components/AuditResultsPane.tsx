@@ -420,110 +420,114 @@ export function AuditResultsPane({
         )}
       </div>
 
-      {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Audit workspace tabs"
-        className="flex flex-wrap border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5"
-      >
-        {tabs.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onTabChange(tab.id)}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm ${
-                selected
-                  ? "border-[#162A45] text-[var(--cg-ink-strong)] dark:border-slate-100"
-                  : "border-transparent text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              {typeof tab.count === "number" && (
-                <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--cg-muted)]">
-                  {tab.count}
-                </span>
+      {/* Sticky Tabs + Audit Filter Strip */}
+      <div className="bg-[var(--cg-surface)] lg:sticky lg:top-20 lg:z-20">
+        <div
+          role="tablist"
+          aria-label="Audit workspace tabs"
+          className="flex flex-wrap border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5"
+        >
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => onTabChange(tab.id)}
+                className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm ${
+                  selected
+                    ? "border-[#162A45] text-[var(--cg-ink-strong)] dark:border-slate-100"
+                    : "border-transparent text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" && (
+                  <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--cg-muted)]">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === "audit" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5 py-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {(["all", "confirmed", "unclear", "missing"] as const).map(
+                (filter) => {
+                  const active = statusFilter === filter;
+                  const count =
+                    filter === "all"
+                      ? analysis.auditItems.length
+                      : analysis.auditItems.filter(
+                          (item) => item.status === filter
+                        ).length;
+                  return (
+                    <button
+                      key={filter}
+                      type="button"
+                      onClick={() => setStatusFilter(filter)}
+                      className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
+                        active
+                          ? "border-[#162A45] bg-[#162A45] text-white dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+                          : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
+                      }`}
+                    >
+                      {filter} ({count})
+                    </button>
+                  );
+                }
               )}
-            </button>
-          );
-        })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tab Body */}
-      <div className="p-5">
+      <div className="p-4 sm:p-5">
         {activeTab === "audit" && (
-          <div key="tab-audit" className="animate-tab-fade space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {(["all", "confirmed", "unclear", "missing"] as const).map(
-                  (filter) => {
-                    const active = statusFilter === filter;
-                    const count =
-                      filter === "all"
-                        ? analysis.auditItems.length
-                        : analysis.auditItems.filter(
-                            (item) => item.status === filter
-                          ).length;
-                    return (
-                      <button
-                        key={filter}
-                        type="button"
-                        onClick={() => setStatusFilter(filter)}
-                        className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
-                          active
-                            ? "border-[#162A45] bg-[#162A45] text-white dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
-                            : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
-                        }`}
-                      >
-                        {filter} ({count})
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-            </div>
-
+          <div key="tab-audit" className="animate-tab-fade">
             {filteredItems.length === 0 ? (
               <div className="rounded-sm border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6 text-center text-sm text-[var(--cg-muted)]">
                 No audit items match the selected filter.
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {filteredItems.map((item, idx) => (
                   <article
                     key={`${auditKey}-${statusFilter}-${item.id}`}
                     style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
-                    className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] p-4 ${
+                    className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] px-3.5 py-3 ${
                       item.status === "missing"
                         ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
                         : "border-[var(--cg-border)]"
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
                           {item.category}
                         </span>
-                        <h3 className="text-sm font-semibold text-[var(--cg-ink-strong)]">
+                        <h3 className="text-sm font-semibold leading-snug text-[var(--cg-ink-strong)]">
                           {item.label}
                         </h3>
                       </div>
                       <StatusBadge status={item.status} />
                     </div>
 
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--cg-ink)]">
+                    <p className="mt-1.5 text-[13px] leading-snug text-[var(--cg-ink)]">
                       {item.summary}
                     </p>
 
                     {item.quote && (
-                      <div className="mt-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-2">
-                        <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                      <div className="mt-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5">
+                        <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                           verbatim_quote
                         </span>
-                        <blockquote className="mt-1 font-mono text-xs leading-relaxed text-[var(--cg-ink-strong)]">
+                        <blockquote className="mt-0.5 font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
                           <span className="highlight-marker">
                             &ldquo;{item.quote}&rdquo;
                           </span>
@@ -532,7 +536,7 @@ export function AuditResultsPane({
                     )}
 
                     {item.rationale && (
-                      <p className="mt-2.5 border-l-2 border-[var(--cg-border)] pl-3 text-xs leading-relaxed text-[var(--cg-muted)]">
+                      <p className="mt-2 border-l-2 border-[var(--cg-border)] pl-2.5 text-[11px] leading-snug text-[var(--cg-muted)]">
                         {item.rationale}
                       </p>
                     )}

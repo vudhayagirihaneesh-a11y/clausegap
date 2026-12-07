@@ -359,10 +359,124 @@ export function HomeLanding() {
           </div>
         </section>
 
+        {/* Generic AI vs. ClauseGap Comparison */}
+        <section
+          aria-label="Generic AI versus ClauseGap comparison"
+          className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 lg:px-8"
+        >
+          <div className="max-w-2xl">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
+              Why Generic Chatbots Fail Scope Review
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--cg-ink-strong)] sm:text-3xl">
+              Generic AI vs. ClauseGap on the exact same DM
+            </h2>
+          </div>
+
+          <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-2">
+            {/* Left Card: Generic AI Chatbot */}
+            <article className="flex flex-col rounded-sm border border-[#DC2626]/45 bg-[var(--cg-surface)] shadow-xs dark:border-[#F87171]/45">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-3">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+                  Generic AI Chatbot
+                </span>
+                <span className="rounded-sm border-2 border-[#DC2626] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#DC2626] dark:border-[#F87171] dark:text-[#F87171]">
+                  SILENT GUESSING
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-3.5 p-5">
+                <div className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3.5 py-2.5">
+                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
+                    Same Input
+                  </span>
+                  <p className="mt-1 font-mono text-xs text-[var(--cg-ink-strong)]">
+                    &ldquo;Build a modern website quickly.&rdquo;
+                  </p>
+                </div>
+
+                <div className="rounded-sm border border-[#DC2626]/40 bg-red-50/60 p-3.5 dark:border-[#F87171]/40 dark:bg-red-950/25">
+                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-[#DC2626] dark:text-[#FCA5A5]">
+                    Unverified Output (Invented Scope)
+                  </span>
+                  <p className="mt-1.5 text-sm italic leading-relaxed text-[var(--cg-ink-strong)]">
+                    &ldquo;5 responsive pages, contact form, 2-week delivery, client supplies copy.&rdquo;
+                  </p>
+                </div>
+
+                <p className="mt-auto border-l-2 border-[#DC2626]/60 pl-3 text-xs leading-relaxed text-[var(--cg-muted)] dark:border-[#F87171]/60">
+                  Silently fabricates page count, timeline, features, and copy
+                  ownership with zero evidence in the message—setting up painful
+                  scope disputes later.
+                </p>
+              </div>
+            </article>
+
+            {/* Right Card: ClauseGap */}
+            <article className="flex flex-col rounded-sm border border-emerald-700/45 bg-[var(--cg-surface)] shadow-xs dark:border-emerald-400/45">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-3">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+                  ClauseGap
+                </span>
+                <span className="rounded-sm border-2 border-emerald-700 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-800 dark:border-emerald-400 dark:text-emerald-300">
+                  VERIFIED ONLY
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-3.5 p-5">
+                <div className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3.5 py-2.5">
+                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
+                    Same Input
+                  </span>
+                  <p className="mt-1 font-mono text-xs text-[var(--cg-ink-strong)]">
+                    &ldquo;Build a{" "}
+                    <span className="highlight-marker font-semibold">modern</span>{" "}
+                    website{" "}
+                    <span className="highlight-marker font-semibold">quickly</span>
+                    .&rdquo;
+                  </p>
+                </div>
+
+                <div className="space-y-2.5 rounded-sm border border-emerald-700/35 bg-emerald-50/50 p-3.5 dark:border-emerald-400/35 dark:bg-emerald-950/20">
+                  <div className="font-mono text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                    0 Confirmed · 2 Unclear · 5 Missing
+                  </div>
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--cg-ink)]">
+                    <li className="flex items-start gap-2">
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300">
+                        ✓
+                      </span>
+                      <span>
+                        Unsettled fields locked to{" "}
+                        <code className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--cg-ink-strong)]">
+                          &quot;To be confirmed&quot;
+                        </code>
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300">
+                        ✓
+                      </span>
+                      <span>
+                        5 prioritized client questions ready to copy before quoting
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                <p className="mt-auto border-l-2 border-emerald-700/60 pl-3 text-xs leading-relaxed text-[var(--cg-muted)] dark:border-emerald-400/60">
+                  Every unclear word cites a verbatim substring; every missing
+                  decision stays explicitly unsettled until the client confirms.
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+
         {/* How It Works (3-Layer Pipeline) */}
         <section
           id="how-it-works"
-          className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8"
+          className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 lg:px-8"
         >
           <div className="max-w-2xl">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
@@ -439,7 +553,7 @@ export function HomeLanding() {
         {/* Honest Engineering Proof Strip */}
         <section
           id="proof"
-          className="border-y border-[var(--cg-border)] bg-[var(--cg-surface)] py-12"
+          className="scroll-mt-20 border-y border-[var(--cg-border)] bg-[var(--cg-surface)] py-12"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -481,7 +595,7 @@ export function HomeLanding() {
         {/* FAQ Accordion */}
         <section
           id="faq"
-          className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8"
+          className="mx-auto max-w-4xl scroll-mt-20 px-4 py-14 sm:px-6 lg:px-8"
         >
           <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
             FAQ
