@@ -514,9 +514,9 @@ function WorkspaceContent() {
         historyCount={historyEntries.length}
       />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
+      <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 py-5 sm:px-6 lg:px-8">
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+          <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
             <RequestInputPane
               rawText={session.rawText}
               onRawTextChange={(rawText) => {
@@ -540,7 +540,7 @@ function WorkspaceContent() {
             />
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <AuditResultsPane
               analysis={session.analysis}
               isAnalyzing={isAnalyzing}

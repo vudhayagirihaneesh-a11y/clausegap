@@ -136,8 +136,8 @@ export function EditableBriefTab({
   const completedCount = deliverables.filter((item) => item.checked).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] pb-3">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 p-3">
         <div>
           <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
             Structured Scope Brief
@@ -178,12 +178,12 @@ export function EditableBriefTab({
       {categoryReadiness && categoryReadiness.length > 0 && (
         <section
           aria-label="Category Readiness Breakdown"
-          className="space-y-2.5"
+          className="space-y-2"
         >
           <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
             Category Readiness Breakdown
           </h3>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {categoryReadiness.map((item) => {
               const progressPct = Math.max(
                 0,
@@ -192,13 +192,13 @@ export function EditableBriefTab({
               return (
                 <div
                   key={item.category}
-                  className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-2.5"
+                  className="min-w-0 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[var(--cg-ink-strong)]">
+                    <span className="min-w-0 break-words text-[11px] font-medium leading-tight text-[var(--cg-ink-strong)]">
                       {item.category}
                     </span>
-                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--cg-muted)]">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-[var(--cg-muted)]">
                       {item.readinessPct}%
                     </span>
                   </div>
@@ -208,7 +208,7 @@ export function EditableBriefTab({
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={progressPct}
-                    className="mt-2 h-1.5 overflow-hidden rounded-sm bg-[var(--cg-border)]"
+                    className="mt-1.5 h-1 overflow-hidden rounded-sm bg-[var(--cg-border)]"
                   >
                     <div
                       className="h-full bg-[#162A45] transition-[width] dark:bg-slate-200"
@@ -223,8 +223,8 @@ export function EditableBriefTab({
       )}
 
       {/* Project Type + Brief Fields */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <div className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 sm:col-span-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="min-w-0 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-2.5 sm:col-span-2">
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="brief-project-type"
@@ -242,7 +242,7 @@ export function EditableBriefTab({
             onChange={(event) =>
               onBriefChange({ ...brief, projectType: event.target.value })
             }
-            className="mt-1.5 h-9 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 text-sm font-medium text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+            className="mt-1.5 h-8 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 text-sm font-medium text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
           >
             {projectTypeOptions.map((type) => (
               <option key={type} value={type}>
@@ -260,7 +260,7 @@ export function EditableBriefTab({
           return (
             <div
               key={key}
-              className={`rounded-sm border p-3 ${
+              className={`min-w-0 rounded-sm border p-2.5 ${
                 multiline ? "sm:col-span-2" : ""
               } ${
                 unsettled
@@ -276,11 +276,11 @@ export function EditableBriefTab({
                   {label}
                 </label>
                 {unsettled ? (
-                  <span className="rounded-sm border border-amber-700/35 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
-                    To be confirmed
+                  <span className="rounded-sm border border-amber-700/30 bg-amber-50/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-900 dark:border-amber-400/35 dark:bg-amber-950/40 dark:text-amber-300">
+                    TO BE CONFIRMED
                   </span>
                 ) : (
-                  <span className="rounded-sm border border-emerald-700/30 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  <span className="rounded-sm border border-emerald-700/30 bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300">
                     Confirmed
                   </span>
                 )}
@@ -295,7 +295,7 @@ export function EditableBriefTab({
                     handleFieldValueChange(key, event.target.value)
                   }
                   placeholder={TO_BE_CONFIRMED}
-                  className="mt-2 w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+                  className="mt-1.5 w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
                 />
               ) : (
                 <input
@@ -306,7 +306,7 @@ export function EditableBriefTab({
                     handleFieldValueChange(key, event.target.value)
                   }
                   placeholder={TO_BE_CONFIRMED}
-                  className="mt-2 h-9 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
+                  className="mt-1.5 h-8 w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-sm text-[var(--cg-ink-strong)] focus:border-[#162A45] focus:outline-none dark:focus:border-slate-300"
                 />
               )}
 
@@ -322,13 +322,13 @@ export function EditableBriefTab({
       </div>
 
       {exclusions && exclusions.length > 0 && (
-        <section className="space-y-3 rounded-sm border border-amber-700/30 bg-amber-50/50 p-4 dark:border-amber-400/30 dark:bg-amber-950/20">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+        <section className="space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] border-l-[#DC2626] bg-[var(--cg-subtle)]/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
                 Not Included Until Confirmed
               </h3>
-              <p className="mt-1 text-xs text-[var(--cg-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--cg-muted)]">
                 These items remain outside the scope until explicitly confirmed.
               </p>
             </div>
@@ -350,21 +350,21 @@ export function EditableBriefTab({
               Copy Exclusions
             </button>
           </div>
-          <ul className="space-y-2">
+          <ul className="space-y-1.5">
             {exclusions.map((item) => (
               <li
                 key={item.id}
-                className="rounded-sm border border-amber-700/20 bg-[var(--cg-surface)] px-3 py-2 dark:border-amber-400/20"
+                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1.5"
               >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-sm font-semibold text-[var(--cg-ink-strong)]">
+                  <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
                     {item.label}
                   </span>
                   <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                     {item.category}
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--cg-muted)]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--cg-muted)]">
                   {item.reason}
                 </p>
               </li>
@@ -374,7 +374,7 @@ export function EditableBriefTab({
       )}
 
       {/* Confirmed-Only Deliverables Checklist */}
-      <div className="space-y-3 border-t border-[var(--cg-border)] pt-5">
+      <div className="space-y-2.5 border-t border-[var(--cg-border)] pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
@@ -394,11 +394,11 @@ export function EditableBriefTab({
             No confirmed deliverables were extracted from the client message yet. Add one manually below or ask clarification questions first.
           </div>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className="space-y-1.5">
             {deliverables.map((item) => (
               <li
                 key={item.id}
-                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
+                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-2.5"
               >
                 <div className="flex items-start gap-3">
                   <input
@@ -409,7 +409,7 @@ export function EditableBriefTab({
                     className="mt-1 h-4 w-4 shrink-0 accent-[#162A45]"
                   />
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <input
                       type="text"
                       value={item.title}
@@ -454,7 +454,7 @@ export function EditableBriefTab({
           </ul>
         )}
 
-        <div className="flex flex-col gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] p-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-col gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] p-2.5 sm:flex-row sm:items-center">
           <input
             type="text"
             value={newTitle}
