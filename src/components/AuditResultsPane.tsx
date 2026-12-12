@@ -278,6 +278,7 @@ export function AuditResultsPane({
   questionsTabContent,
 }: AuditResultsPaneProps) {
   const [statusFilter, setStatusFilter] = useState<"all" | AuditStatus>("all");
+  const [showTrace, setShowTrace] = useState(false);
 
   if (isAnalyzing) {
     return (
@@ -340,6 +341,7 @@ export function AuditResultsPane({
   }
 
   const readiness = computeScopeReadiness(analysis.auditItems);
+  const verificationTrace = analysis.verificationTrace ?? [];
   const auditKey = `${analysis.mode}-${analysis.verification.totalClaims}-${analysis.verification.verifiedQuotes}-${analysis.maskedText.length}-${analysis.auditItems.map((item) => item.id).join(",")}`;
   const filteredItems =
     statusFilter === "all"
@@ -418,16 +420,87 @@ export function AuditResultsPane({
           </span>
         </div>
 
-        {analysis.mode === "offline_fallback" ? (
-          <span className="rounded-sm border border-amber-600/40 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
-            offline_fallback · Deterministic Engine
-          </span>
-        ) : (
-          <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--cg-muted)]">
-            LLM + Layer 3 Verified
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowTrace((current) => !current)}
+            aria-expanded={showTrace}
+            className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
+          >
+            Trace ({verificationTrace.length})
+          </button>
+          {analysis.mode === "offline_fallback" ? (
+            <span className="rounded-sm border border-amber-600/40 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300">
+              offline_fallback · Deterministic Engine
+            </span>
+          ) : (
+            <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--cg-muted)]">
+              LLM + Layer 3 Verified
+            </span>
+          )}
+        </div>
       </div>
+
+      {showTrace && (
+        <div className="border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5 py-3">
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            Live Verification Trace
+          </h3>
+          {verificationTrace.length === 0 ? (
+            <p className="mt-2 text-xs text-[var(--cg-muted)]">
+              No verification trace is available for this audit.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-1.5">
+              {verificationTrace.map((trace, index) => {
+                const span = trace.span;
+                const matchTypeClass =
+                  trace.matchType === "exact"
+                    ? "border-emerald-700/30 bg-emerald-50 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    : trace.matchType === "normalized"
+                      ? "border-blue-700/30 bg-blue-50 text-blue-800 dark:border-blue-400/40 dark:bg-blue-950/50 dark:text-blue-300"
+                      : trace.matchType === "rejected"
+                        ? "border-amber-700/35 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300"
+                        : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-muted)]";
+
+                return (
+                  <li
+                    key={`${trace.claimId}-${index}`}
+                    className="flex flex-wrap items-center gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-2 font-mono text-xs"
+                  >
+                    <span className="min-w-0 flex-1 text-[var(--cg-ink-strong)]">
+                      {trace.label}
+                    </span>
+                    <span
+                      className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${matchTypeClass}`}
+                    >
+                      {trace.matchType}
+                    </span>
+                    {span && onSelectQuoteSpan ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectQuoteSpan(span)}
+                        aria-label={`Locate source span ${span.start} to ${span.end}`}
+                        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400"
+                      >
+                        [{span.start}..{span.end}]
+                      </button>
+                    ) : span ? (
+                      <span className="text-[10px] text-[var(--cg-muted)]">
+                        [{span.start}..{span.end}]
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-[var(--cg-muted)]">
+                        [none]
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Sticky Tabs + Audit Filter Strip */}
       <div className="bg-[var(--cg-surface)] lg:sticky lg:top-20 lg:z-20">
@@ -576,6 +649,37 @@ export function AuditResultsPane({
                       <p className="mt-2 border-l-2 border-[var(--cg-border)] pl-2.5 text-[11px] leading-snug text-[var(--cg-muted)]">
                         {item.rationale}
                       </p>
+                    )}
+                    {item.conflictRisks && item.conflictRisks.length > 0 && (
+                      <div className="mt-2 space-y-1.5">
+                        {item.conflictRisks.map((risk, riskIndex) => (
+                          <div
+                            key={`${risk.term}-${riskIndex}`}
+                            className="rounded-sm border border-amber-700/30 bg-amber-50/70 px-2.5 py-2 dark:border-amber-400/30 dark:bg-amber-950/30"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-950 dark:text-amber-200">
+                                Vague-Term Conflict Risk
+                              </span>
+                              <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                                {risk.term}
+                              </span>
+                              <span
+                                className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
+                                  risk.riskLevel === "high"
+                                    ? "border-red-700/35 bg-red-50 text-red-800 dark:border-red-400/40 dark:bg-red-950/50 dark:text-red-300"
+                                    : "border-amber-700/35 bg-amber-100 text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300"
+                                }`}
+                              >
+                                {risk.riskLevel}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-snug text-[var(--cg-ink)]">
+                              {risk.note}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     )}
                     </article>
                   );
