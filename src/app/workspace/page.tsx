@@ -28,6 +28,7 @@ import type {
   AnalysisResponse,
   BriefData,
   Deliverable,
+  QuoteSpan,
   Question,
 } from "@/types/clausegap";
 
@@ -253,6 +254,7 @@ function WorkspaceContent() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("audit");
+  const [highlightedSpan, setHighlightedSpan] = useState<QuoteSpan | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -271,6 +273,7 @@ function WorkspaceContent() {
 
   const runAnalysis = useCallback(
     async (text: string, projType: ProjectType, maskPii: boolean) => {
+      setHighlightedSpan(null);
       if (!text.trim()) {
         return;
       }
@@ -430,6 +433,7 @@ function WorkspaceContent() {
 
   const handleOpenHistoryEntry = (entry: SavedBriefEntry) => {
     setErrorMessage(null);
+    setHighlightedSpan(null);
     writeSession({
       rawText: entry.rawText,
       projectType: entry.projectType,
@@ -472,6 +476,7 @@ function WorkspaceContent() {
 
   const handleSelectSample = (sample: SampleRequest) => {
     setErrorMessage(null);
+    setHighlightedSpan(null);
     const changed =
       sample.rawText !== session.rawText ||
       sample.projectType !== session.projectType;
@@ -514,14 +519,17 @@ function WorkspaceContent() {
           <div className="lg:col-span-5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
             <RequestInputPane
               rawText={session.rawText}
-              onRawTextChange={(rawText) =>
-                writeSession({ ...session, rawText, activeHistoryId: null })
-              }
+              onRawTextChange={(rawText) => {
+                setHighlightedSpan(null);
+                writeSession({ ...session, rawText, activeHistoryId: null });
+              }}
               projectType={session.projectType}
               onSelectSample={handleSelectSample}
               maskPii={session.maskPii}
               isAnalyzing={isAnalyzing}
               isStale={isStale}
+              highlightedSpan={highlightedSpan}
+              onClearHighlight={() => setHighlightedSpan(null)}
               onAuditRequest={() =>
                 void runAnalysis(
                   session.rawText,
@@ -540,6 +548,8 @@ function WorkspaceContent() {
               errorMessage={errorMessage}
               activeTab={activeTab}
               onTabChange={setActiveTab}
+              highlightedSpan={highlightedSpan}
+              onSelectQuoteSpan={(span) => setHighlightedSpan(span)}
               onRefreshAudit={() =>
                 void runAnalysis(
                   session.rawText,

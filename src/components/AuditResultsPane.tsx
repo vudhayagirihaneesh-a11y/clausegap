@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { AnalysisResponse, AuditItem, AuditStatus } from "@/types/clausegap";
+import type {
+  AnalysisResponse,
+  AuditItem,
+  AuditStatus,
+  QuoteSpan,
+} from "@/types/clausegap";
 
 export type WorkspaceTab = "audit" | "brief" | "questions";
 
@@ -15,6 +20,8 @@ export interface AuditResultsPaneProps {
   onRefreshAudit?: () => void;
   onSaveToHistory?: () => void;
   isSavedInHistory?: boolean;
+  highlightedSpan?: QuoteSpan | null;
+  onSelectQuoteSpan?: (span: QuoteSpan) => void;
   briefTabContent?: ReactNode;
   questionsTabContent?: ReactNode;
 }
@@ -265,6 +272,8 @@ export function AuditResultsPane({
   onRefreshAudit,
   onSaveToHistory,
   isSavedInHistory = false,
+  highlightedSpan = null,
+  onSelectQuoteSpan,
   briefTabContent,
   questionsTabContent,
 }: AuditResultsPaneProps) {
@@ -496,16 +505,25 @@ export function AuditResultsPane({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredItems.map((item, idx) => (
-                  <article
-                    key={`${auditKey}-${statusFilter}-${item.id}`}
-                    style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
-                    className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] px-3.5 py-3 ${
-                      item.status === "missing"
-                        ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
-                        : "border-[var(--cg-border)]"
-                    }`}
-                  >
+                {filteredItems.map((item, idx) => {
+                  const quoteSpan = item.quoteSpan;
+                  const matchesHighlightedSpan =
+                    highlightedSpan !== null &&
+                    quoteSpan?.start === highlightedSpan.start &&
+                    quoteSpan.end === highlightedSpan.end;
+
+                  return (
+                    <article
+                      key={`${auditKey}-${statusFilter}-${item.id}`}
+                      style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
+                      className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] px-3.5 py-3 ${
+                        matchesHighlightedSpan
+                          ? "border-[#162A45] ring-2 ring-amber-400"
+                          : item.status === "missing"
+                            ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
+                            : "border-[var(--cg-border)]"
+                      }`}
+                    >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
@@ -522,7 +540,26 @@ export function AuditResultsPane({
                       {item.summary}
                     </p>
 
-                    {item.quote && (
+                    {item.quote && quoteSpan && onSelectQuoteSpan ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectQuoteSpan(quoteSpan)}
+                        aria-label={`Locate source quote: ${item.quote}`}
+                        className="mt-2 block w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5 text-left transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
+                      >
+                        <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                          <span>verbatim_quote</span>
+                          <span className="float-right text-[#162A45] dark:text-slate-200">
+                            Click to locate ↗
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
+                          <span className="highlight-marker">
+                            &ldquo;{item.quote}&rdquo;
+                          </span>
+                        </span>
+                      </button>
+                    ) : item.quote ? (
                       <div className="mt-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5">
                         <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                           verbatim_quote
@@ -533,15 +570,16 @@ export function AuditResultsPane({
                           </span>
                         </blockquote>
                       </div>
-                    )}
+                    ) : null}
 
                     {item.rationale && (
                       <p className="mt-2 border-l-2 border-[var(--cg-border)] pl-2.5 text-[11px] leading-snug text-[var(--cg-muted)]">
                         {item.rationale}
                       </p>
                     )}
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -1,9 +1,10 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SAMPLE_REQUESTS, type SampleRequest } from "@/data/samples";
 import { maskClientPii } from "@/lib/pii";
 import type { ProjectType } from "@/lib/rubrics";
+import type { QuoteSpan } from "@/types/clausegap";
 
 export interface RequestInputPaneProps {
   rawText: string;
@@ -13,6 +14,8 @@ export interface RequestInputPaneProps {
   maskPii: boolean;
   isAnalyzing: boolean;
   isStale?: boolean;
+  highlightedSpan?: QuoteSpan | null;
+  onClearHighlight?: () => void;
   onAuditRequest: () => void;
 }
 
@@ -24,12 +27,45 @@ export function RequestInputPane({
   maskPii,
   isAnalyzing,
   isStale = false,
+  highlightedSpan = null,
+  onClearHighlight,
   onAuditRequest,
 }: RequestInputPaneProps) {
+  const [showSourceView, setShowSourceView] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const markRef = useRef<HTMLElement>(null);
+  const focusAfterEditRef = useRef(false);
   const trimmedLength = rawText.trim().length;
   const canSubmit = trimmedLength > 0 && !isAnalyzing;
   const maskedPreview = maskPii ? maskClientPii(rawText) : "";
   const hasMaskChanges = maskPii && rawText.length > 0 && maskedPreview !== rawText;
+  const sourceViewIsActive = highlightedSpan !== null || showSourceView;
+  const hasValidHighlightedSpan =
+    highlightedSpan !== null &&
+    Number.isInteger(highlightedSpan.start) &&
+    Number.isInteger(highlightedSpan.end) &&
+    highlightedSpan.start >= 0 &&
+    highlightedSpan.end > highlightedSpan.start &&
+    highlightedSpan.end <= rawText.length;
+
+  useEffect(() => {
+    if (hasValidHighlightedSpan) {
+      markRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [hasValidHighlightedSpan, highlightedSpan, rawText]);
+
+  useEffect(() => {
+    if (!sourceViewIsActive && focusAfterEditRef.current) {
+      textareaRef.current?.focus();
+      focusAfterEditRef.current = false;
+    }
+  }, [sourceViewIsActive]);
+
+  const handleEditRequest = () => {
+    focusAfterEditRef.current = true;
+    onClearHighlight?.();
+    setShowSourceView(false);
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -91,15 +127,64 @@ export function RequestInputPane({
           <label htmlFor="raw-client-request" className="sr-only">
             Raw client request text
           </label>
-          <textarea
-            id="raw-client-request"
-            value={rawText}
-            onChange={(event) => onRawTextChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={12}
-            placeholder="Paste the raw client message here (emails, chat threads, bullet notes, or one-line DMs)..."
-            className="min-h-[260px] w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3.5 font-mono text-[13px] leading-relaxed text-[var(--cg-ink-strong)] placeholder:text-[#94A3B8] focus:border-[#162A45] focus:outline-none focus:ring-1 focus:ring-[#162A45] dark:focus:border-slate-300 dark:focus:ring-slate-300"
-          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+              {hasValidHighlightedSpan ? "Highlighted Source View" : "Source View"}
+            </span>
+            {sourceViewIsActive ? (
+              <button
+                type="button"
+                onClick={handleEditRequest}
+                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
+              >
+                Edit Request
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowSourceView(true)}
+                className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
+              >
+                Source View
+              </button>
+            )}
+          </div>
+          {sourceViewIsActive ? (
+            <pre
+              aria-label={
+                hasValidHighlightedSpan
+                  ? "Highlighted source view"
+                  : "Request source view"
+              }
+              className="min-h-[260px] w-full overflow-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3.5 font-mono text-[13px] leading-relaxed text-[var(--cg-ink-strong)]"
+            >
+              {hasValidHighlightedSpan ? (
+                <>
+                  {rawText.slice(0, highlightedSpan.start)}
+                  <mark
+                    ref={markRef}
+                    className="bg-[#FEF08A] px-0.5 text-[#0F172A] rounded-sm ring-2 ring-amber-500"
+                  >
+                    {rawText.slice(highlightedSpan.start, highlightedSpan.end)}
+                  </mark>
+                  {rawText.slice(highlightedSpan.end)}
+                </>
+              ) : (
+                rawText
+              )}
+            </pre>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              id="raw-client-request"
+              value={rawText}
+              onChange={(event) => onRawTextChange(event.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={12}
+              placeholder="Paste the raw client message here (emails, chat threads, bullet notes, or one-line DMs)..."
+              className="min-h-[260px] w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3.5 font-mono text-[13px] leading-relaxed text-[var(--cg-ink-strong)] placeholder:text-[#94A3B8] focus:border-[#162A45] focus:outline-none focus:ring-1 focus:ring-[#162A45] dark:focus:border-slate-300 dark:focus:ring-slate-300"
+            />
+          )}
         </div>
 
         {maskPii && (
