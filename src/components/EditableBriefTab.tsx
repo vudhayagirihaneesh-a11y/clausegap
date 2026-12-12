@@ -11,13 +11,17 @@ import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import {
   TO_BE_CONFIRMED,
   type BriefData,
+  type CategoryReadiness,
   type Deliverable,
+  type ScopeExclusionItem,
 } from "@/types/clausegap";
 
 export interface EditableBriefTabProps {
   brief: BriefData;
   selectedProjectType?: ProjectType;
   deliverables: Deliverable[];
+  categoryReadiness?: CategoryReadiness[];
+  exclusions?: ScopeExclusionItem[];
   onBriefChange: (nextBrief: BriefData) => void;
   onDeliverablesChange: (nextDeliverables: Deliverable[]) => void;
   onCopySuccess: (label: string) => void;
@@ -41,6 +45,8 @@ export function EditableBriefTab({
   brief,
   selectedProjectType = "Auto-detect",
   deliverables,
+  categoryReadiness,
+  exclusions,
   onBriefChange,
   onDeliverablesChange,
   onCopySuccess,
@@ -169,6 +175,53 @@ export function EditableBriefTab({
         </div>
       </div>
 
+      {categoryReadiness && categoryReadiness.length > 0 && (
+        <section
+          aria-label="Category Readiness Breakdown"
+          className="space-y-2.5"
+        >
+          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            Category Readiness Breakdown
+          </h3>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {categoryReadiness.map((item) => {
+              const progressPct = Math.max(
+                0,
+                Math.min(100, item.readinessPct)
+              );
+              return (
+                <div
+                  key={item.category}
+                  className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--cg-ink-strong)]">
+                      {item.category}
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--cg-muted)]">
+                      {item.readinessPct}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={`${item.category} readiness`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressPct}
+                    className="mt-2 h-1.5 overflow-hidden rounded-sm bg-[var(--cg-border)]"
+                  >
+                    <div
+                      className="h-full bg-[#162A45] transition-[width] dark:bg-slate-200"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Project Type + Brief Fields */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <div className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 sm:col-span-2">
@@ -267,6 +320,58 @@ export function EditableBriefTab({
           );
         })}
       </div>
+
+      {exclusions && exclusions.length > 0 && (
+        <section className="space-y-3 rounded-sm border border-amber-700/30 bg-amber-50/50 p-4 dark:border-amber-400/30 dark:bg-amber-950/20">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+                Not Included Until Confirmed
+              </h3>
+              <p className="mt-1 text-xs text-[var(--cg-muted)]">
+                These items remain outside the scope until explicitly confirmed.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void handleCopy(
+                  exclusions
+                    .map(
+                      (item) =>
+                        `- **${item.label.replace(/\s+/g, " ").trim()}** (${item.category.replace(/\s+/g, " ").trim()}): ${item.reason.replace(/\s+/g, " ").trim()}`
+                    )
+                    .join("\n"),
+                  "Scope Exclusions"
+                )
+              }
+              className="h-8 shrink-0 rounded-sm border border-amber-800/40 bg-[var(--cg-surface)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 dark:border-amber-300/40 dark:hover:border-amber-200 dark:focus-visible:ring-amber-300"
+            >
+              Copy Exclusions
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {exclusions.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-sm border border-amber-700/20 bg-[var(--cg-surface)] px-3 py-2 dark:border-amber-400/20"
+              >
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-semibold text-[var(--cg-ink-strong)]">
+                    {item.label}
+                  </span>
+                  <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                    {item.category}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--cg-muted)]">
+                  {item.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Confirmed-Only Deliverables Checklist */}
       <div className="space-y-3 border-t border-[var(--cg-border)] pt-5">

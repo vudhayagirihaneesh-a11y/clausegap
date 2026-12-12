@@ -565,6 +565,8 @@ function WorkspaceContent() {
                     brief={session.analysis.brief}
                     selectedProjectType={session.projectType}
                     deliverables={session.analysis.deliverables}
+                    categoryReadiness={session.analysis.categoryReadiness}
+                    exclusions={session.analysis.exclusions}
                     onBriefChange={handleBriefChange}
                     onDeliverablesChange={handleDeliverablesChange}
                     onCopySuccess={(label) => showToast(`Copied! ${label}`)}
