@@ -197,9 +197,9 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
   const dashOffset = circumference - (ringScore / 100) * circumference;
 
   return (
-    <div className="flex flex-wrap items-center gap-5">
-      <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-        <svg className="h-24 w-24 -rotate-90" viewBox="0 0 84 84" aria-hidden="true">
+    <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
+        <svg className="h-20 w-20 -rotate-90" viewBox="0 0 84 84" aria-hidden="true">
           <circle
             cx="42"
             cy="42"
@@ -221,7 +221,7 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-lg font-bold leading-none tabular-nums text-[var(--cg-ink-strong)]">
+          <span className="font-mono text-base font-bold leading-none tabular-nums text-[var(--cg-ink-strong)]">
             {displayScore}
           </span>
           <span className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--cg-muted)]">
@@ -230,9 +230,9 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
             Scope Readiness
           </span>
           <span
@@ -241,7 +241,7 @@ function ScopeReadinessRing({ readiness }: { readiness: ReadinessInfo }) {
             {displayScore} / 100 — {readiness.label}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--cg-muted)]">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--cg-muted)]">
           <span>
             <strong className="text-[var(--cg-ink-strong)]">{readiness.confirmed}</strong>{" "}
             Confirmed
@@ -284,17 +284,17 @@ export function AuditResultsPane({
     return (
       <section
         aria-label="Audit analysis loading"
-        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5"
+        className="min-w-0 overflow-hidden rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
       >
-        <div className="flex items-center justify-between border-b border-[var(--cg-border)] pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 px-4 py-3 sm:px-5">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
-            02 // Running 3-Layer Audit
+            02 // Audit Results
           </span>
           <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--cg-muted)] animate-pulse-scan">
             Verifying verbatim quotes...
           </span>
         </div>
-        <div className="mt-5 space-y-4">
+        <div className="space-y-3 p-4 sm:p-5">
           <div className="h-24 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
           <div className="h-10 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] animate-pulse-scan" />
           <div className="grid grid-cols-1 gap-3">
@@ -311,12 +311,19 @@ export function AuditResultsPane({
     return (
       <section
         aria-label="Audit error"
-        className="rounded-sm border border-[#DC2626] bg-[var(--cg-surface)] p-6"
+        className="min-w-0 overflow-hidden rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
       >
-        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#DC2626] dark:text-[#F87171]">
-          Audit Request Failed
-        </p>
-        <p className="mt-2 text-sm text-[var(--cg-ink-strong)]">{errorMessage}</p>
+        <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 px-4 py-3 sm:px-5">
+          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            02 // Audit Results
+          </h2>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#DC2626] dark:text-[#F87171]">
+            Audit Request Failed
+          </p>
+          <p className="mt-2 break-words text-sm text-[var(--cg-ink-strong)]">{errorMessage}</p>
+        </div>
       </section>
     );
   }
@@ -325,11 +332,16 @@ export function AuditResultsPane({
     return (
       <section
         aria-label="Audit output workspace"
-        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5"
+        className="min-w-0 overflow-hidden rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
       >
-        <div className="flex min-h-[390px] flex-col items-start justify-center border border-dashed border-[var(--cg-border)] bg-[var(--cg-subtle)] p-6">
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
-            02 // Audit Sheet
+        <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 px-4 py-3 sm:px-5">
+          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            02 // Audit Results
+          </h2>
+        </div>
+        <div className="flex min-h-[390px] flex-col items-start justify-center p-5 sm:p-6">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+            Drafting Sheet
           </p>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--cg-muted)]">
             Paste a client request and click Audit Request to inspect Confirmed,
@@ -361,7 +373,7 @@ export function AuditResultsPane({
   return (
     <section
       aria-label="Audit results"
-      className="flex flex-col rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
+      className="flex min-w-0 flex-col overflow-hidden rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
     >
       {isStale && (
         <div
@@ -383,8 +395,17 @@ export function AuditResultsPane({
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 px-4 py-3 sm:px-5">
+        <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+          02 // Audit Results
+        </h2>
+        <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--cg-muted)]">
+          Drafting Sheet
+        </span>
+      </div>
+
       {/* Top Scope Readiness Header */}
-      <div className="flex flex-col gap-4 border-b border-[var(--cg-border)] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cg-border)] p-4 sm:px-5 sm:py-3.5">
         <ScopeReadinessRing key={auditKey} readiness={readiness} />
 
         {onSaveToHistory && (
@@ -403,7 +424,7 @@ export function AuditResultsPane({
       </div>
 
       {/* Layer 3 Verification Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-4 py-2 sm:px-5">
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[var(--cg-ink-strong)]">
           <span className="inline-block h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
           <span>
@@ -451,7 +472,7 @@ export function AuditResultsPane({
               No verification trace is available for this audit.
             </p>
           ) : (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 space-y-1">
               {verificationTrace.map((trace, index) => {
                 const span = trace.span;
                 const matchTypeClass =
@@ -466,7 +487,7 @@ export function AuditResultsPane({
                 return (
                   <li
                     key={`${trace.claimId}-${index}`}
-                    className="flex flex-wrap items-center gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-2 font-mono text-xs"
+                    className="flex flex-wrap items-center gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5 font-mono text-xs"
                   >
                     <span className="min-w-0 flex-1 text-[var(--cg-ink-strong)]">
                       {trace.label}
@@ -507,7 +528,7 @@ export function AuditResultsPane({
         <div
           role="tablist"
           aria-label="Audit workspace tabs"
-          className="flex flex-wrap border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5"
+          className="flex flex-wrap border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 sm:px-5"
         >
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
@@ -536,7 +557,7 @@ export function AuditResultsPane({
         </div>
 
         {activeTab === "audit" && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5 py-2.5">
+          <div           className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-2 sm:px-5">
             <div className="flex flex-wrap gap-1.5">
               {(["all", "confirmed", "unclear", "missing"] as const).map(
                 (filter) => {
@@ -569,7 +590,7 @@ export function AuditResultsPane({
       </div>
 
       {/* Tab Body */}
-      <div className="p-4 sm:p-5">
+      <div className="min-w-0 p-3 sm:p-4">
         {activeTab === "audit" && (
           <div key="tab-audit" className="animate-tab-fade">
             {filteredItems.length === 0 ? (
@@ -577,7 +598,7 @@ export function AuditResultsPane({
                 No audit items match the selected filter.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {filteredItems.map((item, idx) => {
                   const quoteSpan = item.quoteSpan;
                   const matchesHighlightedSpan =
@@ -589,27 +610,27 @@ export function AuditResultsPane({
                     <article
                       key={`${auditKey}-${statusFilter}-${item.id}`}
                       style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
-                      className={`animate-fade-up rounded-sm border bg-[var(--cg-surface)] px-3.5 py-3 ${
-                        matchesHighlightedSpan
-                          ? "border-[#162A45] ring-2 ring-amber-400"
-                          : item.status === "missing"
-                            ? "border-[#DC2626]/60 dark:border-[#F87171]/60"
-                            : "border-[var(--cg-border)]"
-                      }`}
+                      className={`animate-fade-up min-w-0 rounded-sm border border-t border-[var(--cg-border)]/70 border-l-[3px] bg-[var(--cg-surface)] px-3 py-2.5 ${
+                        item.status === "confirmed"
+                          ? "border-l-emerald-600 dark:border-l-emerald-400"
+                          : item.status === "unclear"
+                            ? "border-l-amber-500 dark:border-l-amber-400"
+                            : "border-l-[#DC2626] dark:border-l-[#F87171]"
+                      } ${matchesHighlightedSpan ? "ring-2 ring-amber-400" : ""}`}
                     >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                       <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--cg-muted)]">
                           {item.category}
                         </span>
-                        <h3 className="text-sm font-semibold leading-snug text-[var(--cg-ink-strong)]">
+                        <h3 className="break-words text-sm font-semibold leading-snug text-[var(--cg-ink-strong)]">
                           {item.label}
                         </h3>
                       </div>
                       <StatusBadge status={item.status} />
                     </div>
 
-                    <p className="mt-1.5 text-[13px] leading-snug text-[var(--cg-ink)]">
+                    <p className="mt-2 border-t border-[var(--cg-border)]/70 pt-2 text-[13px] leading-snug text-[var(--cg-ink)]">
                       {item.summary}
                     </p>
 
@@ -618,26 +639,26 @@ export function AuditResultsPane({
                         type="button"
                         onClick={() => onSelectQuoteSpan(quoteSpan)}
                         aria-label={`Locate source quote: ${item.quote}`}
-                        className="mt-2 block w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5 text-left transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
+                        className="mt-2 block w-full rounded-sm bg-[var(--cg-subtle)]/60 px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--cg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300"
                       >
-                        <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                           <span>verbatim_quote</span>
-                          <span className="float-right text-[#162A45] dark:text-slate-200">
+                          <span className="whitespace-nowrap text-[#162A45] dark:text-slate-200">
                             Click to locate ↗
                           </span>
                         </span>
-                        <span className="mt-0.5 block font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
+                        <span className="mt-0.5 block break-words font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
                           <span className="highlight-marker">
                             &ldquo;{item.quote}&rdquo;
                           </span>
                         </span>
                       </button>
                     ) : item.quote ? (
-                      <div className="mt-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5">
+                      <div className="mt-2 rounded-sm bg-[var(--cg-subtle)]/60 px-2.5 py-1.5">
                         <span className="block font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                           verbatim_quote
                         </span>
-                        <blockquote className="mt-0.5 font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
+                        <blockquote className="mt-0.5 break-words font-mono text-xs leading-snug text-[var(--cg-ink-strong)]">
                           <span className="highlight-marker">
                             &ldquo;{item.quote}&rdquo;
                           </span>
@@ -646,35 +667,37 @@ export function AuditResultsPane({
                     ) : null}
 
                     {item.rationale && (
-                      <p className="mt-2 border-l-2 border-[var(--cg-border)] pl-2.5 text-[11px] leading-snug text-[var(--cg-muted)]">
+                      <p className="mt-2 border-t border-[var(--cg-border)]/70 pt-2 text-[11px] leading-snug text-[var(--cg-muted)]">
                         {item.rationale}
                       </p>
                     )}
                     {item.conflictRisks && item.conflictRisks.length > 0 && (
-                      <div className="mt-2 space-y-1.5">
+                      <div className="mt-2 space-y-1 border-t border-[var(--cg-border)]/70 pt-2">
                         {item.conflictRisks.map((risk, riskIndex) => (
                           <div
                             key={`${risk.term}-${riskIndex}`}
-                            className="rounded-sm border border-amber-700/30 bg-amber-50/70 px-2.5 py-2 dark:border-amber-400/30 dark:bg-amber-950/30"
+                            className={`flex flex-wrap items-center gap-x-2 gap-y-1 border-l-[2px] px-2 py-1 ${
+                              risk.riskLevel === "high"
+                                ? "border-l-[#DC2626] bg-red-50/70 dark:border-l-[#F87171] dark:bg-red-950/20"
+                                : "border-l-amber-500 bg-amber-50/70 dark:border-l-amber-400 dark:bg-amber-950/20"
+                            }`}
                           >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-950 dark:text-amber-200">
-                                Vague-Term Conflict Risk
-                              </span>
-                              <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
-                                {risk.term}
-                              </span>
-                              <span
-                                className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                                  risk.riskLevel === "high"
-                                    ? "border-red-700/35 bg-red-50 text-red-800 dark:border-red-400/40 dark:bg-red-950/50 dark:text-red-300"
-                                    : "border-amber-700/35 bg-amber-100 text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300"
-                                }`}
-                              >
-                                {risk.riskLevel}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-[11px] leading-snug text-[var(--cg-ink)]">
+                            <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                              Vague-Term Conflict Risk
+                            </span>
+                            <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                              {risk.term}
+                            </span>
+                            <span
+                              className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
+                                risk.riskLevel === "high"
+                                  ? "border-red-700/35 bg-red-50 text-red-800 dark:border-red-400/40 dark:bg-red-950/50 dark:text-red-300"
+                                  : "border-amber-700/35 bg-amber-100 text-amber-900 dark:border-amber-400/40 dark:bg-amber-950/50 dark:text-amber-300"
+                              }`}
+                            >
+                              {risk.riskLevel}
+                            </span>
+                            <p className="min-w-0 flex-1 text-[11px] leading-snug text-[var(--cg-ink)]">
                               {risk.note}
                             </p>
                           </div>

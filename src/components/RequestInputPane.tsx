@@ -79,9 +79,9 @@ export function RequestInputPane({
   return (
     <section
       aria-label="Client request input"
-      className="flex flex-col rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
+      className="flex min-w-0 flex-col overflow-hidden rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)]"
     >
-      <div className="border-b border-[var(--cg-border)] px-5 py-3.5">
+      <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)]/60 px-4 py-3 sm:px-5">
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
             01 // Raw Client Request
@@ -95,7 +95,7 @@ export function RequestInputPane({
         </p>
       </div>
 
-      <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-5 py-3">
+      <div className="border-b border-[var(--cg-border)] bg-[var(--cg-subtle)] px-4 py-3 sm:px-5">
         <div className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
           Sample Presets
         </div>
@@ -122,7 +122,7 @@ export function RequestInputPane({
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="raw-client-request" className="sr-only">
             Raw client request text
