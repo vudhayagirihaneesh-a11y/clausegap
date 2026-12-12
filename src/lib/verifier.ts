@@ -1,4 +1,9 @@
-import { getRubricForProjectType } from "@/lib/rubrics";
+import { findVagueTermRisks } from "@/lib/lexicon";
+import {
+  computeCategoryReadiness,
+  generateScopeExclusions,
+  getRubricForProjectType,
+} from "@/lib/rubrics";
 import {
   TO_BE_CONFIRMED,
   type AnalysisResponse,
@@ -9,6 +14,8 @@ import {
   type Deliverable,
   type Question,
   type QuestionPriority,
+  type QuoteSpan,
+  type VerificationTraceItem,
 } from "@/types/clausegap";
 
 const SMART_SINGLE_QUOTES = /[\u2018\u2019\u201A\u201B\u2032]/g;
@@ -95,15 +102,21 @@ export function normalizeForQuoteMatch(text: string): string {
     .toLowerCase();
 }
 
+export interface VerbatimQuoteMatch {
+  quote: string;
+  start: number;
+  end: number;
+}
+
 /**
  * Checks whether `candidateQuote` exists in `rawText` (normalizing whitespace,
- * smart/curly quotes, and letter casing). Returns the exact verbatim slice from
- * `rawText` when matched, or `null` if invalid/fabricated.
+ * smart/curly quotes, and letter casing). Returns the exact verbatim slice and
+ * `[start, end]` character offsets in `rawText` when matched, or `null`.
  */
-export function findVerbatimQuote(
+export function findVerbatimQuoteWithSpan(
   rawText: string,
   candidateQuote: string | null | undefined
-): string | null {
+): VerbatimQuoteMatch | null {
   if (!rawText || typeof candidateQuote !== "string") {
     return null;
   }
@@ -130,8 +143,29 @@ export function findVerbatimQuote(
     return null;
   }
 
-  const exactSlice = rawText.slice(rawStart, rawEnd).trim();
-  return exactSlice.length > 0 ? exactSlice : null;
+  const untrimmed = rawText.slice(rawStart, rawEnd);
+  const leadingWs = untrimmed.length - untrimmed.trimStart().length;
+  const trailingWs = untrimmed.length - untrimmed.trimEnd().length;
+  const start = rawStart + leadingWs;
+  const end = rawEnd - trailingWs;
+  if (end <= start) {
+    return null;
+  }
+
+  const quote = rawText.slice(start, end);
+  return quote.length > 0 ? { quote, start, end } : null;
+}
+
+/**
+ * Checks whether `candidateQuote` exists in `rawText` (normalizing whitespace,
+ * smart/curly quotes, and letter casing). Returns the exact verbatim slice from
+ * `rawText` when matched, or `null` if invalid/fabricated.
+ */
+export function findVerbatimQuote(
+  rawText: string,
+  candidateQuote: string | null | undefined
+): string | null {
+  return findVerbatimQuoteWithSpan(rawText, candidateQuote)?.quote ?? null;
 }
 
 function normalizeAuditStatus(status: unknown): AuditStatus {
@@ -467,6 +501,7 @@ function syncConfirmedToBriefAndDeliverables(
       title,
       description: deriveConfirmedValue(item),
       quote: item.quote,
+      quoteSpan: item.quoteSpan ?? null,
     });
   }
 
@@ -584,6 +619,7 @@ function appendMissingRubricItems(
       status: "missing",
       summary: slot.description,
       quote: null,
+      quoteSpan: null,
       rationale: slot.whyItMatters,
     });
   }
@@ -613,6 +649,8 @@ export function verifyAnalysis(
   const verifiedConfirmedNormQuotes: string[] = [];
   const verifiedAuditItems: AuditItem[] = [];
   const missingLabelsSeen = new Set<string>();
+  const verificationTrace: VerificationTraceItem[] = [];
+  const tracedClaimIds = new Set<string>();
 
   const rawAuditItems = Array.isArray(analysis.auditItems)
     ? analysis.auditItems
@@ -648,8 +686,19 @@ export function verifyAnalysis(
         seenClaimNormQuotes.add(normCandidate);
       }
 
-      const matchedQuote = findVerbatimQuote(rawText, candidateQuote);
-      if (matchedQuote) {
+      const spanMatch = findVerbatimQuoteWithSpan(rawText, candidateQuote);
+      if (spanMatch) {
+        const matchedQuote = spanMatch.quote;
+        const quoteSpan: QuoteSpan = {
+          start: spanMatch.start,
+          end: spanMatch.end,
+        };
+        const matchType: VerificationTraceItem["matchType"] =
+          typeof candidateQuote === "string" &&
+          rawText.slice(spanMatch.start, spanMatch.end) === candidateQuote.trim()
+            ? "exact"
+            : "normalized";
+
         verifiedQuotes += 1;
         seenClaimNormQuotes.add(normalizeForQuoteMatch(matchedQuote));
 
@@ -662,6 +711,8 @@ export function verifyAnalysis(
             ? rawItem.summary.trim()
             : matchedQuote;
 
+        const conflictRisks = findVagueTermRisks(`${matchedQuote} ${summary}`);
+
         verifiedAuditItems.push({
           id,
           category,
@@ -669,9 +720,21 @@ export function verifyAnalysis(
           status,
           summary,
           quote: matchedQuote,
+          quoteSpan,
+          ...(conflictRisks.length > 0 ? { conflictRisks } : {}),
           ...(typeof rawItem.rationale === "string" && rawItem.rationale.trim()
             ? { rationale: rawItem.rationale.trim() }
             : {}),
+        });
+
+        tracedClaimIds.add(id);
+        verificationTrace.push({
+          claimId: id,
+          label,
+          status,
+          matchType,
+          quote: matchedQuote,
+          span: quoteSpan,
         });
       } else {
         blockedClaims += 1;
@@ -685,10 +748,20 @@ export function verifyAnalysis(
             status: "missing",
             summary: TO_BE_CONFIRMED,
             quote: null,
+            quoteSpan: null,
             rationale:
               "Unverified claim downgraded: no matching verbatim quote found in source text.",
           });
         }
+        tracedClaimIds.add(id);
+        verificationTrace.push({
+          claimId: id,
+          label,
+          status: "missing",
+          matchType: "rejected",
+          quote: null,
+          span: null,
+        });
       }
       continue;
     }
@@ -706,9 +779,19 @@ export function verifyAnalysis(
             ? rawItem.summary.trim()
             : TO_BE_CONFIRMED,
         quote: null,
+        quoteSpan: null,
         ...(typeof rawItem.rationale === "string" && rawItem.rationale.trim()
           ? { rationale: rawItem.rationale.trim() }
           : {}),
+      });
+      tracedClaimIds.add(id);
+      verificationTrace.push({
+        claimId: id,
+        label,
+        status: "missing",
+        matchType: "none",
+        quote: null,
+        span: null,
       });
     }
   }
@@ -726,7 +809,8 @@ export function verifyAnalysis(
 
     const delivWithLegacy = rawDeliv as Deliverable & { verbatim_quote?: unknown };
     const candidateQuote = extractCandidateQuote(delivWithLegacy);
-    const matchedQuote = findVerbatimQuote(rawText, candidateQuote);
+    const delivSpanMatch = findVerbatimQuoteWithSpan(rawText, candidateQuote);
+    const matchedQuote = delivSpanMatch?.quote ?? null;
     const normCandidate = candidateQuote
       ? normalizeForQuoteMatch(candidateQuote)
       : "";
@@ -735,7 +819,7 @@ export function verifyAnalysis(
       matchedQuote !== null &&
       isQuoteBackedByConfirmed(matchedQuote, verifiedConfirmedNormQuotes);
 
-    if (!matchedQuote || !backedByConfirmed) {
+    if (!delivSpanMatch || !matchedQuote || !backedByConfirmed) {
       if (!normCandidate || !seenClaimNormQuotes.has(normCandidate)) {
         totalClaims += 1;
         blockedClaims += 1;
@@ -768,6 +852,10 @@ export function verifyAnalysis(
           ? rawDeliv.description.trim()
           : matchedQuote,
       quote: matchedQuote,
+      quoteSpan: {
+        start: delivSpanMatch.start,
+        end: delivSpanMatch.end,
+      },
       ...(typeof rawDeliv.checked === "boolean"
         ? { checked: rawDeliv.checked }
         : {}),
@@ -901,6 +989,30 @@ export function verifyAnalysis(
     resolvedProjectType
   );
 
+  for (const item of finalAuditItems) {
+    if (!tracedClaimIds.has(item.id)) {
+      tracedClaimIds.add(item.id);
+      verificationTrace.push({
+        claimId: item.id,
+        label: item.label,
+        status: item.status,
+        matchType: "none",
+        quote: null,
+        span: null,
+      });
+    }
+  }
+
+  const categoryReadiness = computeCategoryReadiness(
+    finalAuditItems,
+    resolvedProjectType
+  );
+  const exclusions = generateScopeExclusions(
+    finalAuditItems,
+    syncedBrief,
+    resolvedProjectType
+  );
+
   return {
     mode: analysis.mode === "llm" ? "llm" : "offline_fallback",
     verification: {
@@ -914,5 +1026,8 @@ export function verifyAnalysis(
     brief: syncedBrief,
     deliverables: syncedDeliverables,
     questions: verifiedQuestions,
+    verificationTrace,
+    categoryReadiness,
+    exclusions,
   };
 }
