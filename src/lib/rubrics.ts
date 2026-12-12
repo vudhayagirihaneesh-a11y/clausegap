@@ -1,4 +1,10 @@
-import type { QuestionPriority } from "@/types/clausegap";
+import type {
+  AuditItem,
+  BriefData,
+  CategoryReadiness,
+  QuestionPriority,
+  ScopeExclusionItem,
+} from "@/types/clausegap";
 
 /**
  * Supported project tracks for ClauseGap omission checklists.
@@ -270,4 +276,302 @@ export function getRubricForProjectType(
     return OMISSION_RUBRICS[projectType as ProjectType];
   }
   return OMISSION_RUBRICS["Auto-detect"];
+}
+
+function resolveProjectTrack(projectType: string): ProjectType {
+  if (projectType in OMISSION_RUBRICS) {
+    return projectType as ProjectType;
+  }
+  return "Auto-detect";
+}
+
+/**
+ * Groups audit items by rubric/commercial category and calculates per-category
+ * readiness percentages (`Math.round((confirmed / total) * 100)`).
+ */
+export function computeCategoryReadiness(
+  auditItems: AuditItem[],
+  projectType: string
+): CategoryReadiness[] {
+  const rubric = getRubricForProjectType(projectType);
+  const categoryOrder: string[] = [];
+  const seenOrder = new Set<string>();
+
+  for (const item of rubric) {
+    if (!seenOrder.has(item.category)) {
+      seenOrder.add(item.category);
+      categoryOrder.push(item.category);
+    }
+  }
+
+  const buckets = new Map<
+    string,
+    { confirmed: number; unclear: number; missing: number }
+  >();
+
+  for (const item of auditItems) {
+    const category =
+      typeof item.category === "string" && item.category.trim().length > 0
+        ? item.category.trim()
+        : "General";
+    if (!seenOrder.has(category)) {
+      seenOrder.add(category);
+      categoryOrder.push(category);
+    }
+    const current = buckets.get(category) ?? {
+      confirmed: 0,
+      unclear: 0,
+      missing: 0,
+    };
+    if (item.status === "confirmed") current.confirmed += 1;
+    else if (item.status === "unclear") current.unclear += 1;
+    else current.missing += 1;
+    buckets.set(category, current);
+  }
+
+  const results: CategoryReadiness[] = [];
+  for (const category of categoryOrder) {
+    const counts = buckets.get(category);
+    if (!counts) {
+      continue;
+    }
+    const total = counts.confirmed + counts.unclear + counts.missing;
+    if (total === 0) {
+      continue;
+    }
+    results.push({
+      category,
+      confirmed: counts.confirmed,
+      unclear: counts.unclear,
+      missing: counts.missing,
+      total,
+      readinessPct: Math.round((counts.confirmed / total) * 100),
+    });
+  }
+
+  return results;
+}
+
+const EXCLUSION_TEMPLATES: Record<
+  string,
+  Record<ProjectType, string>
+> = {
+  "page-screen-count": {
+    "Auto-detect":
+      "Additional pages, screens, or layout variations beyond confirmed scope are not included until confirmed.",
+    "Marketing Website":
+      "Additional marketing pages, CMS templates, or landing variations beyond confirmed scope are not included until confirmed.",
+    "Web App":
+      "Additional authenticated screens, admin views, or multi-role workflows beyond confirmed scope are not included until confirmed.",
+    "Design & Branding":
+      "Additional logo concepts, collateral templates, or extra Figma artboards beyond confirmed scope are not included until confirmed.",
+  },
+  "core-features": {
+    "Auto-detect":
+      "Unconfirmed custom features, third-party integrations, auth flows, or interactive modules are not included until confirmed.",
+    "Marketing Website":
+      "Custom CMS editing, CRM/analytics integrations, booking embeds, and multilingual setup are not included until confirmed.",
+    "Web App":
+      "Authentication, role permissions, billing/Stripe integration, database persistence, and external APIs are not included until confirmed.",
+    "Design & Branding":
+      "Clickable prototypes, social/print templates, and motion or bespoke illustration suites are not included until confirmed.",
+  },
+  "content-copy-ownership": {
+    "Auto-detect":
+      "Copywriting, final text, and brand photography sourcing are not included until confirmed.",
+    "Marketing Website":
+      "Copywriting, final text, and brand photography sourcing are not included until confirmed.",
+    "Web App":
+      "UI microcopy, onboarding messaging, seed datasets, and legal/privacy copywriting are not included until confirmed.",
+    "Design & Branding":
+      "Brand messaging, taglines, voice guidelines, and final layout copywriting are not included until confirmed.",
+  },
+  "brand-assets": {
+    "Auto-detect":
+      "Custom logo design, brand style guides, typography systems, and stock asset licensing are not included until confirmed.",
+    "Marketing Website":
+      "Logo design, brand palette/typography creation, and paid stock photography licensing are not included until confirmed.",
+    "Web App":
+      "Custom brand identity design, icon sets, and UI visual system creation from scratch are not included until confirmed.",
+    "Design & Branding":
+      "Original brand identity extensions, custom illustration, and paid font/stock licensing are not included until confirmed.",
+  },
+  "target-deadline": {
+    "Auto-detect":
+      "Expedited rush turnaround or guaranteed milestone launch dates are not included until confirmed.",
+    "Marketing Website":
+      "Expedited rush launch or guaranteed event-date delivery is not included until confirmed.",
+    "Web App":
+      "Expedited sprint delivery or guaranteed demo/launch dates without phased milestones are not included until confirmed.",
+    "Design & Branding":
+      "Rush concept turnaround or guaranteed print/campaign launch dates are not included until confirmed.",
+  },
+  "revision-rounds": {
+    "Auto-detect":
+      "Unlimited or additional revision rounds beyond confirmed scope are not included until confirmed.",
+    "Marketing Website":
+      "Unlimited or additional revision rounds beyond confirmed scope are not included until confirmed.",
+    "Web App":
+      "Unlimited or additional revision rounds and post-feedback feature rewrites are not included until confirmed.",
+    "Design & Branding":
+      "Unlimited or additional revision rounds and extra concept directions are not included until confirmed.",
+  },
+  "hosting-deployment": {
+    "Auto-detect":
+      "Hosting setup, domain/DNS configuration, deployment pipelines, and ongoing maintenance are not included until confirmed.",
+    "Marketing Website":
+      "Hosting account setup, domain/DNS migration, SSL configuration, and ongoing maintenance are not included until confirmed.",
+    "Web App":
+      "Cloud infrastructure provisioning, database hosting, CI/CD pipelines, and staging/production ops are not included until confirmed.",
+    "Design & Branding":
+      "Paid font licensing, brand-portal hosting, and print-vendor production coordination are not included until confirmed.",
+  },
+  "definition-of-done": {
+    "Auto-detect":
+      "Post-launch support retainers, extended QA windows, and unspecified handoff deliverables are not included until confirmed.",
+    "Marketing Website":
+      "Post-launch SEO retainers, ongoing A/B testing, and post-handoff content updates are not included until confirmed.",
+    "Web App":
+      "Extended UAT bug-fix windows, load testing, and ongoing production SLA support are not included until confirmed.",
+    "Design & Branding":
+      "Post-sign-off file conversions, press checks, and ongoing brand retainer support are not included until confirmed.",
+  },
+  budget: {
+    "Auto-detect":
+      "Fixed pricing lock, milestone billing terms, and third-party tool/API fees are not included until confirmed.",
+    "Marketing Website":
+      "Fixed pricing lock, milestone billing terms, and paid CMS/plugin subscriptions are not included until confirmed.",
+    "Web App":
+      "Fixed pricing lock, milestone billing terms, and third-party SaaS/API usage costs are not included until confirmed.",
+    "Design & Branding":
+      "Fixed pricing lock, milestone billing terms, and commercial font/stock licensing fees are not included until confirmed.",
+  },
+};
+
+const EXCLUSION_SLOT_MATCHERS: Record<
+  string,
+  {
+    pattern: RegExp;
+    isBriefConfirmed?: (brief: BriefData) => boolean;
+  }
+> = {
+  "page-screen-count": {
+    pattern:
+      /\b(page[\s/-]*screen[\s/-]*count|page\s*count|screen\s*count|user-flow\s*count|deliverable\s*&\s*screen\s*count|sitemap|number\s*of\s*pages|pages?\s*&\s*sitemap|page\s*or\s*screen|pages?\s*\/\s*screens?|page\s*list)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.scopeIn.status === "confirmed" &&
+      /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|landing\s*page|pages?|screens?)\b/i.test(
+        brief.scopeIn.value
+      ),
+  },
+  "core-features": {
+    pattern:
+      /\b(core\s*(?:website\s*|app\s*|brand\s*)?(?:features?|functionality|deliverables?)|functional\s*scope|features?\s*(?:&|and)\s*integrations?|required\s*features?|feature\s*list|key\s*features?)\b/i,
+  },
+  "content-copy-ownership": {
+    pattern:
+      /\b(content\s*(?:&|and)?\s*copy|copy\s*ownership|content\s*ownership|copywriting|seed\s*data|messaging\s*(?:&|and)?\s*brand\s*copy|final\s*text|copy\s*(?:&|and)\s*imagery)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.clientDependencies.status === "confirmed" &&
+      /\b(copy|content|text|copywriting)\b/i.test(
+        brief.clientDependencies.value
+      ),
+  },
+  "brand-assets": {
+    pattern:
+      /\b(brand\s*(?:assets?|guidelines?|kit)|existing\s*assets?|visual\s*assets?|design\s*inputs?|logo\s*files?|design\s*assets?)\b/i,
+    isBriefConfirmed: (brief) =>
+      brief.clientDependencies.status === "confirmed" &&
+      /\b(brand|logo|assets?|fonts?|guidelines)\b/i.test(
+        brief.clientDependencies.value
+      ),
+  },
+  "target-deadline": {
+    pattern:
+      /\b(target\s*deadline|launch\s*date|deadline|timeline|target\s*timeframe|schedule|delivery\s*date)\b/i,
+    isBriefConfirmed: (brief) => brief.timeline.status === "confirmed",
+  },
+  "revision-rounds": {
+    pattern:
+      /\b(revision\s*rounds?|revisions?|feedback\s*cycles?|revision\s*policy)\b/i,
+    isBriefConfirmed: (brief) => brief.revisionsPolicy.status === "confirmed",
+  },
+  "hosting-deployment": {
+    pattern:
+      /\b(hosting|deployment|domain\s*(?:&|and)?\s*dns|ci\/cd|asset\s*hosting|file\s*handoff)\b/i,
+  },
+  "definition-of-done": {
+    pattern:
+      /\b(definition\s*of\s*done|launch\s*&\s*qa|qa\s*criteria|acceptance\s*criteria|production\s*acceptance|license\s*sign-off)\b/i,
+  },
+  budget: {
+    pattern: /\b(budget|pricing|price\s*range|price|cost|fee|cap)\b/i,
+    isBriefConfirmed: (brief) => brief.budget.status === "confirmed",
+  },
+};
+
+/**
+ * Generates deterministic `"Not Included Until Confirmed"` boundary statements
+ * for every `missing` or `unclear` rubric/commercial item, tailored by track.
+ */
+export function generateScopeExclusions(
+  auditItems: AuditItem[],
+  brief: BriefData,
+  projectType: string
+): ScopeExclusionItem[] {
+  const track = resolveProjectTrack(projectType);
+  const rubric = getRubricForProjectType(track);
+
+  const slots: Array<{ id: string; category: string; label: string }> = [
+    ...rubric.map((item) => ({
+      id: item.id,
+      category: item.category,
+      label: item.label,
+    })),
+    {
+      id: "budget",
+      category: "Commercial Terms",
+      label: "Budget & pricing range",
+    },
+  ];
+
+  const exclusions: ScopeExclusionItem[] = [];
+
+  for (const slot of slots) {
+    const matcher = EXCLUSION_SLOT_MATCHERS[slot.id];
+    const matchingItems = auditItems.filter((item) => {
+      const haystack = `${item.id} ${item.category} ${item.label}`;
+      return (
+        item.id.includes(slot.id) ||
+        (matcher ? matcher.pattern.test(haystack) : false)
+      );
+    });
+
+    const hasUnclearOrMissing = matchingItems.some(
+      (item) => item.status === "unclear" || item.status === "missing"
+    );
+    const hasConfirmedAudit = matchingItems.some(
+      (item) => item.status === "confirmed"
+    );
+    const isConfirmedInBrief = matcher?.isBriefConfirmed?.(brief) ?? false;
+
+    if (!hasUnclearOrMissing && (hasConfirmedAudit || isConfirmedInBrief)) {
+      continue;
+    }
+
+    const reason =
+      EXCLUSION_TEMPLATES[slot.id]?.[track] ??
+      EXCLUSION_TEMPLATES[slot.id]?.["Auto-detect"] ??
+      `${slot.label} is not included until confirmed.`;
+
+    exclusions.push({
+      id: `excl-${slot.id}`,
+      category: slot.category,
+      label: slot.label,
+      reason,
+      status: "excluded_until_confirmed",
+    });
+  }
+
+  return exclusions;
 }
