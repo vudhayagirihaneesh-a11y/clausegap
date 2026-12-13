@@ -7,12 +7,23 @@ import {
   computeSha256Fingerprint,
   formatMarkdownBriefWithProof,
 } from "@/lib/exportBrief";
+import { findVagueTermRisks } from "@/lib/lexicon";
 import { analyzeOffline } from "@/lib/offlineFallback";
 import { maskClientPii } from "@/lib/pii";
-import { findVerbatimQuote, verifyAnalysis } from "@/lib/verifier";
+import {
+  computeCategoryReadiness,
+  generateScopeExclusions,
+} from "@/lib/rubrics";
+import { reingestFollowUpReply } from "@/lib/reingest";
+import {
+  findVerbatimQuote,
+  findVerbatimQuoteWithSpan,
+  verifyAnalysis,
+} from "@/lib/verifier";
 import {
   TO_BE_CONFIRMED,
   type AnalysisResponse,
+  type AuditItem,
   type ScopeExclusionItem,
 } from "@/types/clausegap";
 
@@ -106,6 +117,281 @@ describe("ClauseGap Core Pipeline", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain(`SHA-256 Source Fingerprint: ${fingerprint}`);
+  });
+
+  it("returns exact start and end indices from findVerbatimQuoteWithSpan()", () => {
+    const rawText = "Prefix 4-page site suffix";
+    const match = findVerbatimQuoteWithSpan(rawText, "4-page site");
+
+    expect(match).toEqual({
+      quote: "4-page site",
+      start: 7,
+      end: 18,
+    });
+    expect(rawText.slice(match!.start, match!.end)).toBe(match!.quote);
+  });
+
+  it("matches curly quotes in findVerbatimQuoteWithSpan() and preserves their exact source span", () => {
+    const rawText = "Client says “We’ll need   5   pages” for launch.";
+    const match = findVerbatimQuoteWithSpan(rawText, '"We\'ll need 5 pages"');
+
+    expect(match?.quote).toBe("“We’ll need   5   pages”");
+    expect(match?.start).toBe(rawText.indexOf("“"));
+    expect(match?.end).toBe(rawText.indexOf("”") + 1);
+    expect(rawText.slice(match!.start, match!.end)).toBe(match!.quote);
+  });
+
+  it("normalizes extra whitespace in findVerbatimQuoteWithSpan() without changing the source slice", () => {
+    const rawText = "Use   5   pages\nwith a contact form.";
+    const match = findVerbatimQuoteWithSpan(
+      rawText,
+      "Use 5 pages with a contact form"
+    );
+
+    expect(match?.quote).toBe("Use   5   pages\nwith a contact form");
+    expect(match?.start).toBe(0);
+    expect(match?.end).toBe(rawText.length - 1);
+    expect(rawText.slice(match!.start, match!.end)).toBe(match!.quote);
+  });
+
+  it("records exact, normalized, rejected, and none verification trace modes", () => {
+    const rawText =
+      "We need a 4-page site. “We’ll need   5   pages”.";
+    const synthetic = buildSyntheticResponse({
+      maskedText: rawText,
+      auditItems: [
+        {
+          id: "trace-exact",
+          category: "Scope & Deliverables",
+          label: "Exact scope",
+          status: "confirmed",
+          summary: "4-page site",
+          quote: "4-page site",
+        },
+        {
+          id: "trace-normalized",
+          category: "Scope & Deliverables",
+          label: "Normalized scope",
+          status: "confirmed",
+          summary: "5 pages",
+          quote: "\"We'll need 5 pages\"",
+        },
+        {
+          id: "trace-rejected",
+          category: "Scope & Deliverables",
+          label: "Rejected scope",
+          status: "confirmed",
+          summary: "Fabricated",
+          quote: "10-page enterprise portal",
+        },
+        {
+          id: "trace-none",
+          category: "Scope & Deliverables",
+          label: "Missing scope",
+          status: "missing",
+          summary: TO_BE_CONFIRMED,
+          quote: null,
+        },
+      ],
+    });
+
+    const verified = verifyAnalysis(rawText, synthetic, "Marketing Website");
+    const trace = verified.verificationTrace ?? [];
+
+    expect(trace.find((item) => item.claimId === "trace-exact")?.matchType).toBe(
+      "exact"
+    );
+    expect(
+      trace.find((item) => item.claimId === "trace-normalized")?.matchType
+    ).toBe("normalized");
+    expect(
+      trace.find((item) => item.claimId === "trace-rejected")?.matchType
+    ).toBe("rejected");
+    expect(trace.find((item) => item.claimId === "trace-none")?.matchType).toBe(
+      "none"
+    );
+  });
+
+  it("attaches vague-term conflictRisks to verified unclear audit items", () => {
+    const rawText = "Need a modern website.";
+    const synthetic = buildSyntheticResponse({
+      maskedText: rawText,
+      auditItems: [
+        {
+          id: "unclear-modern",
+          category: "Ambiguous Requirement",
+          label: "Vague term: modern",
+          status: "unclear",
+          summary: "Subjective design direction",
+          quote: "modern",
+        },
+      ],
+    });
+
+    const verified = verifyAnalysis(rawText, synthetic, "Marketing Website");
+    const unclear = verified.auditItems.find(
+      (item) => item.id === "unclear-modern"
+    );
+
+    expect(unclear?.conflictRisks?.map((risk) => risk.term)).toContain(
+      "modern"
+    );
+    expect(findVagueTermRisks(rawText).map((risk) => risk.term)).toContain(
+      "modern"
+    );
+  });
+
+  it("calculates per-category readiness from confirmed, unclear, and missing items", () => {
+    const auditItems: AuditItem[] = [
+      {
+        id: "scope-confirmed",
+        category: "Scope & Deliverables",
+        label: "Confirmed scope",
+        status: "confirmed",
+        summary: "4 pages",
+        quote: "4 pages",
+      },
+      {
+        id: "scope-unclear",
+        category: "Scope & Deliverables",
+        label: "Unclear scope",
+        status: "unclear",
+        summary: "Modern",
+        quote: "modern",
+      },
+      {
+        id: "scope-missing",
+        category: "Scope & Deliverables",
+        label: "Missing scope",
+        status: "missing",
+        summary: TO_BE_CONFIRMED,
+        quote: null,
+      },
+    ];
+
+    const readiness = computeCategoryReadiness(
+      auditItems,
+      "Marketing Website"
+    );
+    const scopeReadiness = readiness.find(
+      (item) => item.category === "Scope & Deliverables"
+    );
+
+    expect(scopeReadiness).toEqual({
+      category: "Scope & Deliverables",
+      confirmed: 1,
+      unclear: 1,
+      missing: 1,
+      total: 3,
+      readinessPct: 33,
+    });
+  });
+
+  it("tailors Not Included Until Confirmed exclusions by project type", () => {
+    const analysis = analyzeOffline(
+      "Need a modern website.",
+      "Marketing Website",
+      false
+    );
+    const marketingExclusions = generateScopeExclusions(
+      analysis.auditItems,
+      analysis.brief,
+      "Marketing Website"
+    );
+    const webAppExclusions = generateScopeExclusions(
+      analysis.auditItems,
+      analysis.brief,
+      "Web App"
+    );
+    const marketingPageExclusion = marketingExclusions.find(
+      (item) => item.id === "excl-page-screen-count"
+    );
+    const webAppPageExclusion = webAppExclusions.find(
+      (item) => item.id === "excl-page-screen-count"
+    );
+
+    expect(marketingPageExclusion?.reason).toContain("marketing pages");
+    expect(webAppPageExclusion?.reason).toContain("authenticated screens");
+  });
+
+  it("returns newly confirmed follow-up fields as pending BriefDiffItems", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+
+    const previousRawText = "Need a 4-page marketing website.";
+    const previous = analyzeOffline(
+      previousRawText,
+      "Marketing Website",
+      false
+    );
+    const reingest = await reingestFollowUpReply({
+      previousRawText,
+      previousBrief: previous.brief,
+      followUpReply: "Budget is £5,000.",
+      projectType: "Marketing Website",
+      maskPii: false,
+    });
+    const budgetDiff = reingest.diffs.find(
+      (item) => item.field === "budget"
+    );
+
+    expect(budgetDiff).toBeDefined();
+    expect(budgetDiff?.afterValue).toContain("£5,000");
+    expect(budgetDiff?.quote).toBe("£5,000");
+    expect(budgetDiff?.decision).toBe("pending");
+    expect(budgetDiff?.span).not.toBeNull();
+  });
+
+  it("flags cross-turn budget and timeline contradictions in follow-up replies", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+
+    const previousRawText =
+      "Budget is £5,000. Deadline is 30 Nov 2026.";
+    const previous = analyzeOffline(
+      previousRawText,
+      "Marketing Website",
+      false
+    );
+    const reingest = await reingestFollowUpReply({
+      previousRawText,
+      previousBrief: previous.brief,
+      followUpReply:
+        "Budget is £4,000. Deadline is 20 Nov 2026.",
+      projectType: "Marketing Website",
+      maskPii: false,
+    });
+    const contradictedFields = reingest.contradictions.map(
+      (item) => item.field
+    );
+
+    expect(contradictedFields).toContain("budget");
+    expect(contradictedFields).toContain("timeline");
+  });
+
+  it("masks PII in follow-up replies when maskPii is enabled", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+
+    const previousRawText = "Need a marketing website.";
+    const previous = analyzeOffline(
+      previousRawText,
+      "Marketing Website",
+      false
+    );
+    const reingest = await reingestFollowUpReply({
+      previousRawText,
+      previousBrief: previous.brief,
+      followUpReply:
+        "Email jane@example.com, phone +44 20 7946 0958, budget £5,000.",
+      projectType: "Marketing Website",
+      maskPii: true,
+    });
+
+    expect(reingest.maskedReply).toContain("[EMAIL]");
+    expect(reingest.maskedReply).toContain("[PHONE]");
+    expect(reingest.maskedReply).not.toContain("jane@example.com");
+    expect(reingest.maskedReply).not.toContain("+44 20 7946 0958");
   });
 
   it("handles the 1-line vague request with 0 confirmed deliverables, vague flags, missing rubric items, and To be confirmed fields", () => {
