@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import {
+  CONTRADICTORY_FOLLOWUP_REPLY,
+} from "@/data/samples";
+import {
   BRIEF_FIELD_META,
   formatChecklistMarkdown,
   formatMarkdownBrief,
@@ -11,7 +14,9 @@ import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import {
   TO_BE_CONFIRMED,
   type BriefData,
+  type BriefDiffItem,
   type CategoryReadiness,
+  type ContradictionFlag,
   type Deliverable,
   type ScopeExclusionItem,
 } from "@/types/clausegap";
@@ -22,8 +27,16 @@ export interface EditableBriefTabProps {
   deliverables: Deliverable[];
   categoryReadiness?: CategoryReadiness[];
   exclusions?: ScopeExclusionItem[];
+  followUpReply: string;
+  replyDiffs: BriefDiffItem[];
+  replyContradictions: ContradictionFlag[];
+  isReingesting: boolean;
+  reingestError: string | null;
   onBriefChange: (nextBrief: BriefData) => void;
   onDeliverablesChange: (nextDeliverables: Deliverable[]) => void;
+  onFollowUpReplyChange: (reply: string) => void;
+  onReingestReply: (reply: string) => void;
+  onDiffDecision: (diffId: string, decision: "accepted" | "rejected") => void;
   onCopySuccess: (label: string) => void;
 }
 
@@ -47,8 +60,16 @@ export function EditableBriefTab({
   deliverables,
   categoryReadiness,
   exclusions,
+  followUpReply,
+  replyDiffs,
+  replyContradictions,
+  isReingesting,
+  reingestError,
   onBriefChange,
   onDeliverablesChange,
+  onFollowUpReplyChange,
+  onReingestReply,
+  onDiffDecision,
   onCopySuccess,
 }: EditableBriefTabProps) {
   const [newTitle, setNewTitle] = useState("");
@@ -174,6 +195,169 @@ export function EditableBriefTab({
           </button>
         </div>
       </div>
+
+      <section
+        aria-label="Follow-Up Client Reply"
+        aria-busy={isReingesting}
+        className="space-y-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
+      >
+        <div>
+          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+            Follow-Up Client Reply (Multi-Turn Re-Ingestion)
+          </h3>
+          <p className="mt-0.5 text-xs text-[var(--cg-muted)]">
+            Compare a new client reply against this brief and review each proposed change before accepting it.
+          </p>
+        </div>
+        <label htmlFor="follow-up-client-reply" className="sr-only">
+          Follow-up client reply
+        </label>
+        <textarea
+          id="follow-up-client-reply"
+          rows={3}
+          maxLength={8000}
+          value={followUpReply}
+          onChange={(event) => onFollowUpReplyChange(event.target.value)}
+          disabled={isReingesting}
+          placeholder="Paste the client's follow-up email or message..."
+          className="w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-2 text-sm text-[var(--cg-ink-strong)] placeholder:text-[var(--cg-muted)] focus:border-[#162A45] focus:outline-none disabled:cursor-wait disabled:opacity-70 dark:focus:border-slate-300"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onFollowUpReplyChange(CONTRADICTORY_FOLLOWUP_REPLY)
+            }
+            disabled={isReingesting}
+            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-slate-400"
+          >
+            Load Contradictory Reply
+          </button>
+          <button
+            type="button"
+            onClick={() => onReingestReply(followUpReply)}
+            disabled={!followUpReply.trim() || isReingesting}
+            className="h-8 rounded-sm border border-[#162A45] bg-[#162A45] px-3 text-xs font-medium text-white transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+          >
+            {isReingesting ? "Re-ingesting..." : "Re-Ingest Reply"}
+          </button>
+        </div>
+
+        {reingestError && (
+          <p
+            role="alert"
+            className="border-l-[3px] border-l-[#DC2626] bg-red-50/70 px-3 py-2 text-xs text-red-900 dark:bg-red-950/30 dark:text-red-200"
+          >
+            {reingestError}
+          </p>
+        )}
+
+        {replyContradictions.length > 0 && (
+          <section
+            aria-label="Contradiction Warnings"
+            className="space-y-2 border-l-[3px] border-l-[#DC2626] bg-red-50/60 p-3 dark:bg-red-950/25"
+          >
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-red-900 dark:text-red-200">
+              Contradiction Warnings
+            </h4>
+            <ul className="space-y-2">
+              {replyContradictions.map((contradiction) => (
+                <li
+                  key={contradiction.id}
+                  className="space-y-1.5 border-t border-red-800/15 pt-2 first:border-0 first:pt-0 dark:border-red-200/15"
+                >
+                  <p className="text-xs leading-relaxed text-[var(--cg-ink-strong)]">
+                    {contradiction.explanation}
+                  </p>
+                  <div className="grid min-w-0 gap-1 text-[11px] text-[var(--cg-muted)] sm:grid-cols-2 sm:gap-3">
+                    <p className="min-w-0 break-words">
+                      Previous: <q>{contradiction.previousQuote}</q>
+                    </p>
+                    <p className="min-w-0 break-words">
+                      Follow-up: <q>{contradiction.newQuote}</q>
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {replyDiffs.length > 0 && (
+          <section aria-label="Before and After Brief Diffs" className="space-y-2">
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
+              Before / After
+            </h4>
+            <ul className="space-y-2">
+              {replyDiffs.map((diff) => (
+                <li
+                  key={diff.id}
+                  className={`space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] bg-[var(--cg-subtle)]/50 p-2.5 ${
+                    diff.contradiction
+                      ? "border-l-amber-500 dark:border-l-amber-400"
+                      : "border-l-[var(--cg-border)]"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h5 className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                      {diff.label}
+                    </h5>
+                    {diff.decision === "accepted" ? (
+                      <span className="rounded-sm border border-emerald-700/30 bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        Accepted
+                      </span>
+                    ) : diff.decision === "rejected" ? (
+                      <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                        Rejected
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid min-w-0 gap-2 text-xs sm:grid-cols-2">
+                    <p className="min-w-0 break-words text-[var(--cg-muted)]">
+                      <span className="mr-1 font-mono text-[9px] font-semibold uppercase tracking-wider">
+                        Before
+                      </span>
+                      <del>{diff.beforeValue}</del>
+                    </p>
+                    <p className="min-w-0 break-words text-[var(--cg-ink-strong)]">
+                      <span className="mr-1 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                        After
+                      </span>
+                      <span className="highlight-marker">{diff.afterValue}</span>
+                    </p>
+                  </div>
+                  {diff.contradiction && (
+                    <p className="text-[11px] leading-snug text-amber-900 dark:text-amber-200">
+                      {diff.contradiction}
+                    </p>
+                  )}
+                  <p className="break-words border-t border-[var(--cg-border)]/70 pt-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
+                    Verbatim quote: <q>{diff.quote}</q>
+                  </p>
+                  {diff.decision === "pending" && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onDiffDecision(diff.id, "accepted")}
+                        className="h-7 rounded-sm border border-emerald-700/35 bg-emerald-50 px-2.5 text-[11px] font-medium text-emerald-900 transition-colors hover:border-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/40 dark:text-emerald-200"
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDiffDecision(diff.id, "rejected")}
+                        className="h-7 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-[11px] font-medium text-[var(--cg-muted)] transition-colors hover:border-[#DC2626] hover:text-[#DC2626] dark:hover:border-red-400 dark:hover:text-red-300"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </section>
 
       {categoryReadiness && categoryReadiness.length > 0 && (
         <section

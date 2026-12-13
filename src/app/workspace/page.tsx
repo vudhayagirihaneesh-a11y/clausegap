@@ -26,7 +26,9 @@ import { isFieldUnsettled } from "@/lib/exportBrief";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import type {
   AnalysisResponse,
+  BriefDiffItem,
   BriefData,
+  ContradictionFlag,
   Deliverable,
   QuoteSpan,
   Question,
@@ -43,6 +45,9 @@ interface StoredSession {
   auditedText: string | null;
   auditedProjectType: ProjectType | null;
   activeHistoryId: string | null;
+  followUpReply: string;
+  replyDiffs: BriefDiffItem[];
+  replyContradictions: ContradictionFlag[];
 }
 
 const DEFAULT_SESSION: StoredSession = {
@@ -53,6 +58,9 @@ const DEFAULT_SESSION: StoredSession = {
   auditedText: null,
   auditedProjectType: null,
   activeHistoryId: null,
+  followUpReply: "",
+  replyDiffs: [],
+  replyContradictions: [],
 };
 
 let cachedRaw: string | null = null;
@@ -96,6 +104,14 @@ function parseSession(raw: string | null): StoredSession {
         typeof parsed.activeHistoryId === "string"
           ? parsed.activeHistoryId
           : null,
+      followUpReply:
+        typeof parsed.followUpReply === "string" ? parsed.followUpReply : "",
+      replyDiffs: Array.isArray(parsed.replyDiffs)
+        ? (parsed.replyDiffs as BriefDiffItem[])
+        : [],
+      replyContradictions: Array.isArray(parsed.replyContradictions)
+        ? (parsed.replyContradictions as ContradictionFlag[])
+        : [],
     };
   } catch {
     return DEFAULT_SESSION;
@@ -236,6 +252,29 @@ function deriveEntryTitle(rawText: string, brief: BriefData): string {
   return firstLine.length > 52 ? `${firstLine.slice(0, 52)}...` : firstLine;
 }
 
+interface ReingestResponse {
+  maskedReply: string;
+  diffs: BriefDiffItem[];
+  contradictions: ContradictionFlag[];
+  mode: AnalysisResponse["mode"];
+}
+
+function isReingestResponse(value: unknown): value is ReingestResponse {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  return (
+    "maskedReply" in value &&
+    typeof value.maskedReply === "string" &&
+    "diffs" in value &&
+    Array.isArray(value.diffs) &&
+    "contradictions" in value &&
+    Array.isArray(value.contradictions) &&
+    "mode" in value &&
+    (value.mode === "llm" || value.mode === "offline_fallback")
+  );
+}
+
 function WorkspaceContent() {
   const searchParams = useSearchParams();
   const sampleParam = searchParams.get("sample");
@@ -257,9 +296,12 @@ function WorkspaceContent() {
   const [highlightedSpan, setHighlightedSpan] = useState<QuoteSpan | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isReingesting, setIsReingesting] = useState(false);
+  const [reingestError, setReingestError] = useState<string | null>(null);
 
   const autoSampleTriggered = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
+  const reingestInFlightRef = useRef(false);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -280,6 +322,7 @@ function WorkspaceContent() {
 
       setIsAnalyzing(true);
       setErrorMessage(null);
+      setReingestError(null);
 
       try {
         const response = await fetch("/api/analyze", {
@@ -313,6 +356,9 @@ function WorkspaceContent() {
           auditedText: text,
           auditedProjectType: projType,
           activeHistoryId: null,
+          followUpReply: "",
+          replyDiffs: [],
+          replyContradictions: [],
         });
         setActiveTab("audit");
       } catch {
@@ -348,6 +394,9 @@ function WorkspaceContent() {
         auditedText: null,
         auditedProjectType: null,
         activeHistoryId: null,
+        followUpReply: "",
+        replyDiffs: [],
+        replyContradictions: [],
       });
       void runAnalysis(
         oneLineSample.rawText,
@@ -408,6 +457,136 @@ function WorkspaceContent() {
     syncActiveHistoryEntry(session, nextAnalysis);
   };
 
+  const handleFollowUpReplyChange = (followUpReply: string) => {
+    setReingestError(null);
+    writeSession({
+      ...session,
+      followUpReply,
+      replyDiffs: [],
+      replyContradictions: [],
+    });
+  };
+
+  const handleReingestReply = async (replyText: string) => {
+    if (
+      reingestInFlightRef.current ||
+      isReingesting ||
+      !replyText.trim() ||
+      !session.analysis
+    ) {
+      return;
+    }
+
+    reingestInFlightRef.current = true;
+    setIsReingesting(true);
+    setReingestError(null);
+    const previousRawText = session.rawText;
+    const previousAnalysis = session.analysis;
+
+    try {
+      const response = await fetch("/api/reingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          previousRawText,
+          previousBrief: previousAnalysis.brief,
+          followUpReply: replyText,
+          projectType: session.projectType,
+          maskPii: session.maskPii,
+        }),
+      });
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        setReingestError("The re-ingestion service returned an invalid response.");
+        return;
+      }
+
+      if (!response.ok) {
+        const detail =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "Unable to re-ingest the follow-up reply.";
+        setReingestError(detail);
+        return;
+      }
+
+      if (!isReingestResponse(payload)) {
+        setReingestError("The re-ingestion service returned an unexpected response.");
+        return;
+      }
+
+      const latestSession = getSessionSnapshot();
+      if (
+        latestSession.rawText !== previousRawText ||
+        latestSession.analysis !== previousAnalysis ||
+        latestSession.followUpReply !== replyText
+      ) {
+        setReingestError(
+          "The audited brief changed while this reply was processing. Re-ingest it again."
+        );
+        return;
+      }
+
+      writeSession({
+        ...latestSession,
+        followUpReply: replyText,
+        replyDiffs: payload.diffs,
+        replyContradictions: payload.contradictions,
+      });
+    } catch {
+      setReingestError(
+        "Network error while contacting /api/reingest. Please try again."
+      );
+    } finally {
+      reingestInFlightRef.current = false;
+      setIsReingesting(false);
+    }
+  };
+
+  const handleDiffDecision = (
+    diffId: string,
+    decision: "accepted" | "rejected"
+  ) => {
+    const diff = session.replyDiffs.find((item) => item.id === diffId);
+    if (!diff || diff.decision !== "pending") {
+      return;
+    }
+
+    const replyDiffs = session.replyDiffs.map((item) =>
+      item.id === diffId ? { ...item, decision } : item
+    );
+    let nextAnalysis = session.analysis;
+    if (decision === "accepted" && nextAnalysis) {
+      nextAnalysis = {
+        ...nextAnalysis,
+        brief: {
+          ...nextAnalysis.brief,
+          [diff.field]: {
+            value: diff.afterValue,
+            status: "confirmed",
+            quote: diff.quote,
+          },
+        },
+      };
+    }
+
+    const nextSession = {
+      ...session,
+      analysis: nextAnalysis,
+      replyDiffs,
+    };
+    writeSession(nextSession);
+    if (decision === "accepted" && nextAnalysis) {
+      syncActiveHistoryEntry(nextSession, nextAnalysis);
+    }
+  };
+
   const handleSaveToHistory = () => {
     if (!session.analysis) return;
     const existing = getHistorySnapshot();
@@ -433,6 +612,7 @@ function WorkspaceContent() {
 
   const handleOpenHistoryEntry = (entry: SavedBriefEntry) => {
     setErrorMessage(null);
+    setReingestError(null);
     setHighlightedSpan(null);
     writeSession({
       rawText: entry.rawText,
@@ -442,6 +622,9 @@ function WorkspaceContent() {
       auditedText: entry.rawText,
       auditedProjectType: entry.projectType,
       activeHistoryId: entry.id,
+      followUpReply: "",
+      replyDiffs: [],
+      replyContradictions: [],
     });
     setActiveTab("audit");
   };
@@ -476,6 +659,7 @@ function WorkspaceContent() {
 
   const handleSelectSample = (sample: SampleRequest) => {
     setErrorMessage(null);
+    setReingestError(null);
     setHighlightedSpan(null);
     const changed =
       sample.rawText !== session.rawText ||
@@ -488,6 +672,9 @@ function WorkspaceContent() {
       auditedText: changed ? null : session.auditedText,
       auditedProjectType: changed ? null : session.auditedProjectType,
       activeHistoryId: changed ? null : session.activeHistoryId,
+      followUpReply: changed ? "" : session.followUpReply,
+      replyDiffs: changed ? [] : session.replyDiffs,
+      replyContradictions: changed ? [] : session.replyContradictions,
     });
     if (changed) {
       setActiveTab("audit");
@@ -506,6 +693,7 @@ function WorkspaceContent() {
         onClearSession={() => {
           setIsAnalyzing(false);
           setErrorMessage(null);
+          setReingestError(null);
           setActiveTab("audit");
           clearStoredSession();
         }}
@@ -521,7 +709,22 @@ function WorkspaceContent() {
               rawText={session.rawText}
               onRawTextChange={(rawText) => {
                 setHighlightedSpan(null);
-                writeSession({ ...session, rawText, activeHistoryId: null });
+                if (rawText !== session.rawText) {
+                  setReingestError(null);
+                }
+                writeSession({
+                  ...session,
+                  rawText,
+                  activeHistoryId: null,
+                  followUpReply:
+                    rawText === session.rawText ? session.followUpReply : "",
+                  replyDiffs:
+                    rawText === session.rawText ? session.replyDiffs : [],
+                  replyContradictions:
+                    rawText === session.rawText
+                      ? session.replyContradictions
+                      : [],
+                });
               }}
               projectType={session.projectType}
               onSelectSample={handleSelectSample}
@@ -567,8 +770,16 @@ function WorkspaceContent() {
                     deliverables={session.analysis.deliverables}
                     categoryReadiness={session.analysis.categoryReadiness}
                     exclusions={session.analysis.exclusions}
+                    followUpReply={session.followUpReply}
+                    replyDiffs={session.replyDiffs}
+                    replyContradictions={session.replyContradictions}
+                    isReingesting={isReingesting}
+                    reingestError={reingestError}
                     onBriefChange={handleBriefChange}
                     onDeliverablesChange={handleDeliverablesChange}
+                    onFollowUpReplyChange={handleFollowUpReplyChange}
+                    onReingestReply={(reply) => void handleReingestReply(reply)}
+                    onDiffDecision={handleDiffDecision}
                     onCopySuccess={(label) => showToast(`Copied! ${label}`)}
                   />
                 ) : null
