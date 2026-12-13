@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { VAGUE_TERM_LEXICON } from "@/lib/lexicon";
 import { analyzeOffline } from "@/lib/offlineFallback";
 import { maskClientPii } from "@/lib/pii";
-import { getRubricForProjectType } from "@/lib/rubrics";
+import { getRubricForProjectType, PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import { verifyAnalysis } from "@/lib/verifier";
 import {
   TO_BE_CONFIRMED,
@@ -22,6 +22,40 @@ const GROQ_TIMEOUT_MS = 12000;
 
 const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
 const GROQ_MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"] as const;
+
+const inFlightAnalyses = new Map<string, Promise<AnalysisResponse>>();
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function stripZeroWidth(text: string): string {
+  return text.replace(/[\u200B-\u200D\uFEFF]/g, "");
+}
+
+function normalizeProjectType(value: unknown): ProjectType {
+  if (typeof value !== "string") {
+    return "Auto-detect";
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 64) {
+    return "Auto-detect";
+  }
+  const match = PROJECT_TYPES.find(
+    (track) => track.toLowerCase() === trimmed.toLowerCase()
+  );
+  return match ?? "Auto-detect";
+}
+
+function boundInputText(text: string): string {
+  if (text.length <= MAX_INPUT_CHARS) {
+    return text;
+  }
+  const sliced = text.slice(0, MAX_INPUT_CHARS);
+  return stripZeroWidth(sliced).trim().length > 0
+    ? sliced
+    : stripZeroWidth(text).trim().slice(0, MAX_INPUT_CHARS);
+}
 
 function makeUnsettledField(): BriefField {
   return {
@@ -496,73 +530,96 @@ async function tryGroq(
   return null;
 }
 
-export async function POST(request: Request) {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
-    return NextResponse.json(
-      { error: "Request body must be a JSON object." },
-      { status: 400 }
-    );
-  }
-
-  const body = rawBody as Partial<AnalysisRequest>;
-  if (typeof body.rawText !== "string" || body.rawText.trim().length === 0) {
-    return NextResponse.json(
-      { error: "Client request text cannot be empty." },
-      { status: 400 }
-    );
-  }
-
-  const boundedText =
-    body.rawText.length > MAX_INPUT_CHARS
-      ? body.rawText.slice(0, MAX_INPUT_CHARS).trim().length > 0
-        ? body.rawText.slice(0, MAX_INPUT_CHARS)
-        : body.rawText.trim().slice(0, MAX_INPUT_CHARS)
-      : body.rawText;
-
-  const projectType =
-    typeof body.projectType === "string" && body.projectType.trim().length > 0
-      ? body.projectType.trim()
-      : "Auto-detect";
-
-  const maskPii = typeof body.maskPii === "boolean" ? body.maskPii : false;
+async function runThreeTierAnalysis(
+  boundedText: string,
+  projectType: ProjectType,
+  maskPii: boolean
+): Promise<AnalysisResponse> {
   const textToAudit = maskPii ? maskClientPii(boundedText) : boundedText;
-
   const systemPrompt = buildSystemPrompt(projectType);
   const userPrompt = buildUserPrompt(textToAudit, projectType);
 
-  // Tier 1: Gemini (with Layer 3 verification)
-  const geminiResult = await tryGemini(
-    systemPrompt,
-    userPrompt,
-    textToAudit,
-    projectType
-  );
-  if (geminiResult) {
-    return NextResponse.json(geminiResult, { status: 200 });
-  }
+  try {
+    // Tier 1: Gemini (with Layer 3 verification)
+    const geminiResult = await tryGemini(
+      systemPrompt,
+      userPrompt,
+      textToAudit,
+      projectType
+    );
+    if (geminiResult) {
+      return geminiResult;
+    }
 
-  // Tier 2: Groq (with Layer 3 verification)
-  const groqResult = await tryGroq(
-    systemPrompt,
-    userPrompt,
-    textToAudit,
-    projectType
-  );
-  if (groqResult) {
-    return NextResponse.json(groqResult, { status: 200 });
+    // Tier 2: Groq (with Layer 3 verification)
+    const groqResult = await tryGroq(
+      systemPrompt,
+      userPrompt,
+      textToAudit,
+      projectType
+    );
+    if (groqResult) {
+      return groqResult;
+    }
+  } catch {
+    // Fall through cleanly to Tier 3 deterministic offline fallback.
   }
 
   // Tier 3: Deterministic offline fallback (already verified through Layer 3)
-  const offlineResult = analyzeOffline(boundedText, projectType, maskPii);
-  return NextResponse.json(offlineResult, { status: 200 });
+  return analyzeOffline(boundedText, projectType, maskPii);
+}
+
+export async function POST(request: Request) {
+  try {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
+
+    if (!isPlainObject(rawBody)) {
+      return NextResponse.json(
+        { error: "Request body must be a JSON object." },
+        { status: 400 }
+      );
+    }
+
+    const body = rawBody as Partial<AnalysisRequest>;
+    if (
+      typeof body.rawText !== "string" ||
+      stripZeroWidth(body.rawText).trim().length === 0
+    ) {
+      return NextResponse.json(
+        { error: "Client request text cannot be empty." },
+        { status: 400 }
+      );
+    }
+
+    const boundedText = boundInputText(body.rawText);
+    const projectType = normalizeProjectType(body.projectType);
+    const maskPii = typeof body.maskPii === "boolean" ? body.maskPii : false;
+
+    const dedupeKey = `${projectType}|${maskPii}|${boundedText}`;
+    let analysisPromise = inFlightAnalyses.get(dedupeKey);
+    if (!analysisPromise) {
+      analysisPromise = runThreeTierAnalysis(boundedText, projectType, maskPii)
+        .catch(() => analyzeOffline(boundedText, projectType, maskPii))
+        .finally(() => {
+          inFlightAnalyses.delete(dedupeKey);
+        });
+      inFlightAnalyses.set(dedupeKey, analysisPromise);
+    }
+
+    const result = await analysisPromise;
+    return NextResponse.json(result, { status: 200 });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to process analysis request payload." },
+      { status: 400 }
+    );
+  }
 }
