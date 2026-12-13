@@ -2,10 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/analyze/route";
 import { GET as healthGET } from "@/app/api/health/route";
 import { SAMPLE_REQUESTS } from "@/data/samples";
+import {
+  buildPrintableBriefHtml,
+  computeSha256Fingerprint,
+  formatMarkdownBriefWithProof,
+} from "@/lib/exportBrief";
 import { analyzeOffline } from "@/lib/offlineFallback";
 import { maskClientPii } from "@/lib/pii";
 import { findVerbatimQuote, verifyAnalysis } from "@/lib/verifier";
-import { TO_BE_CONFIRMED, type AnalysisResponse } from "@/types/clausegap";
+import {
+  TO_BE_CONFIRMED,
+  type AnalysisResponse,
+  type ScopeExclusionItem,
+} from "@/types/clausegap";
 
 function buildSyntheticResponse(
   overrides: Partial<AnalysisResponse> = {}
@@ -50,6 +59,53 @@ describe("ClauseGap Core Pipeline", () => {
     } else {
       process.env.GROQ_API_KEY = originalGroqKey;
     }
+  });
+
+  it("computes a lowercase SHA-256 fingerprint in non-Web-Crypto contexts", async () => {
+    await expect(computeSha256Fingerprint("abc")).resolves.toBe(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    await expect(computeSha256Fingerprint("a".repeat(1000))).resolves.toBe(
+      "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"
+    );
+  });
+
+  it("includes exclusions and the source fingerprint in safe Markdown and printable exports", () => {
+    const brief = buildSyntheticResponse().brief;
+    const exclusions: ScopeExclusionItem[] = [
+      {
+        id: "extra-feature",
+        category: "Functional Scope",
+        label: "Unconfirmed feature",
+        reason: "<script>alert(1)</script>",
+        status: "excluded_until_confirmed",
+      },
+    ];
+    const fingerprint = "a".repeat(64);
+
+    const markdown = formatMarkdownBriefWithProof(
+      brief,
+      [],
+      exclusions,
+      fingerprint
+    );
+    expect(markdown).toContain("## Not Included Until Confirmed");
+    expect(markdown).toContain("**Unconfirmed feature** (Functional Scope)");
+    expect(markdown).toContain(
+      `SHA-256 Source Fingerprint: ${fingerprint}`
+    );
+
+    const html = buildPrintableBriefHtml(
+      brief,
+      [],
+      exclusions,
+      fingerprint
+    );
+    expect(html).toContain("Confirmed Deliverables Checklist");
+    expect(html).toContain("Not Included Until Confirmed");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain(`SHA-256 Source Fingerprint: ${fingerprint}`);
   });
 
   it("handles the 1-line vague request with 0 confirmed deliverables, vague flags, missing rubric items, and To be confirmed fields", () => {

@@ -766,6 +766,7 @@ function WorkspaceContent() {
                 session.analysis ? (
                   <EditableBriefTab
                     brief={session.analysis.brief}
+                    sourceText={session.auditedText ?? session.rawText}
                     selectedProjectType={session.projectType}
                     deliverables={session.analysis.deliverables}
                     categoryReadiness={session.analysis.categoryReadiness}

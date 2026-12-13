@@ -6,8 +6,11 @@ import {
 } from "@/data/samples";
 import {
   BRIEF_FIELD_META,
+  buildPrintableBriefHtml,
+  computeSha256Fingerprint,
   formatChecklistMarkdown,
   formatMarkdownBrief,
+  formatMarkdownBriefWithProof,
   isFieldUnsettled,
 } from "@/lib/exportBrief";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
@@ -23,6 +26,7 @@ import {
 
 export interface EditableBriefTabProps {
   brief: BriefData;
+  sourceText: string;
   selectedProjectType?: ProjectType;
   deliverables: Deliverable[];
   categoryReadiness?: CategoryReadiness[];
@@ -54,8 +58,16 @@ function resolveProjectTypeValue(
   return canonical ?? candidate;
 }
 
+function briefFileSlug(brief: BriefData): string {
+  const title = isFieldUnsettled(brief.projectTitle)
+    ? "project"
+    : brief.projectTitle.value;
+  return title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
+}
+
 export function EditableBriefTab({
   brief,
+  sourceText,
   selectedProjectType = "Auto-detect",
   deliverables,
   categoryReadiness,
@@ -74,6 +86,12 @@ export function EditableBriefTab({
 }: EditableBriefTabProps) {
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [fingerprint, setFingerprint] = useState<{
+    sourceText: string;
+    value: string;
+  } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const resolvedProjectType = resolveProjectTypeValue(
     brief.projectType,
@@ -154,7 +172,79 @@ export function EditableBriefTab({
     }
   };
 
+  const handleDownloadMarkdown = async () => {
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const sourceFingerprint = await computeSha256Fingerprint(sourceText);
+      setFingerprint({ sourceText, value: sourceFingerprint });
+      const markdown = formatMarkdownBriefWithProof(
+        brief,
+        deliverables,
+        exclusions,
+        sourceFingerprint
+      );
+      const objectUrl = URL.createObjectURL(
+        new Blob([markdown], { type: "text/markdown;charset=utf-8" })
+      );
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `${briefFileSlug(brief)}-brief.md`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      setExportError("Unable to create the Markdown download. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setExportError("Allow pop-ups to open the print-ready brief.");
+      return;
+    }
+
+    printWindow.opener = null;
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const sourceFingerprint = await computeSha256Fingerprint(sourceText);
+      setFingerprint({ sourceText, value: sourceFingerprint });
+      printWindow.document.open();
+      printWindow.document.write(
+        buildPrintableBriefHtml(
+          brief,
+          deliverables,
+          exclusions,
+          sourceFingerprint
+        )
+      );
+      printWindow.document.close();
+      printWindow.requestAnimationFrame(() => {
+        printWindow.requestAnimationFrame(() => {
+          if (!printWindow.closed) {
+            printWindow.focus();
+            printWindow.print();
+          }
+        });
+      });
+    } catch {
+      if (!printWindow.closed) {
+        printWindow.close();
+      }
+      setExportError("Unable to prepare the printable brief. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const completedCount = deliverables.filter((item) => item.checked).length;
+  const visibleFingerprint =
+    fingerprint?.sourceText === sourceText ? fingerprint.value : null;
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -168,7 +258,7 @@ export function EditableBriefTab({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() =>
@@ -193,8 +283,41 @@ export function EditableBriefTab({
           >
             Copy Checklist
           </button>
+          <button
+            type="button"
+            onClick={() => void handleDownloadMarkdown()}
+            disabled={isExporting}
+            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-wait disabled:opacity-60 dark:hover:border-slate-400"
+          >
+            Download .md
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportPdf()}
+            disabled={isExporting}
+            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-wait disabled:opacity-60 dark:hover:border-slate-400"
+          >
+            Export PDF
+          </button>
+          {visibleFingerprint && (
+            <span
+              title={visibleFingerprint}
+              className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-1 font-mono text-[10px] text-[var(--cg-muted)]"
+            >
+              SHA-256: {visibleFingerprint.slice(0, 12)}...
+            </span>
+          )}
         </div>
       </div>
+
+      {exportError && (
+        <p
+          role="alert"
+          className="border-l-[3px] border-l-[#DC2626] bg-red-50/70 px-3 py-2 text-xs text-red-900 dark:bg-red-950/30 dark:text-red-200"
+        >
+          {exportError}
+        </p>
+      )}
 
       <section
         aria-label="Follow-Up Client Reply"
