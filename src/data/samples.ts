@@ -64,3 +64,6 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     ].join("\n"),
   },
 ];
+
+export const CONTRADICTORY_FOLLOWUP_REPLY =
+  "Hi, following up after the team meeting. We need to launch by June 15 rather than ASAP before the new branch opens. Please keep the total project budget under $1,200 instead of the $1,800 we discussed. Also, could you include online appointment booking in addition to the appointment inquiry form? Everything else stays as previously discussed.";
