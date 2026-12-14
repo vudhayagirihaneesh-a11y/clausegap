@@ -5,29 +5,31 @@
 :root {
   --cg-canvas: #faf9f5;
   --cg-surface: #ffffff;
-  --cg-subtle: #f3f2ec;
-  --cg-ink: #162a45;
+  --cg-subtle: #f1f3f5;
+  --cg-ink: #24364b;
   --cg-ink-strong: #111827;
   --cg-muted: #475569;
-  --cg-border: #cbd5e1;
-  --cg-grid-line: rgba(22, 42, 69, 0.055);
+  --cg-border: #b8c2ce;
+  --cg-grid-line: rgba(22, 42, 69, 0.075);
   --cg-highlight: #fef08a;
   --cg-highlight-ink: #111827;
   --cg-red-pen: #dc2626;
+  color-scheme: light;
 }
 
 .dark {
-  --cg-canvas: #0e1117;
-  --cg-surface: #161b22;
-  --cg-subtle: #1c232e;
-  --cg-ink: #e2e8f0;
+  --cg-canvas: #0f141b;
+  --cg-surface: #171e28;
+  --cg-subtle: #202a37;
+  --cg-ink: #d6dfeb;
   --cg-ink-strong: #f8fafc;
-  --cg-muted: #94a3b8;
-  --cg-border: #30363d;
-  --cg-grid-line: rgba(148, 163, 184, 0.06);
-  --cg-highlight: rgba(254, 240, 138, 0.2);
-  --cg-highlight-ink: #fef08a;
+  --cg-muted: #b2bfd0;
+  --cg-border: #495669;
+  --cg-grid-line: rgba(148, 163, 184, 0.1);
+  --cg-highlight: #4a3d12;
+  --cg-highlight-ink: #fff2b0;
   --cg-red-pen: #f87171;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -57,6 +59,11 @@ body {
   border-radius: 2px;
 }
 
+mark {
+  background-color: var(--cg-highlight);
+  color: var(--cg-highlight-ink);
+}
+
 .red-pen-underline {
   text-decoration: underline;
   text-decoration-color: var(--cg-red-pen);
@@ -72,6 +79,50 @@ body {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media print {
+  :root,
+  .dark {
+    --cg-canvas: #ffffff;
+    --cg-surface: #ffffff;
+    --cg-subtle: #f4f5f6;
+    --cg-ink: #24364b;
+    --cg-ink-strong: #111827;
+    --cg-muted: #475569;
+    --cg-border: #b8c2ce;
+    --cg-grid-line: transparent;
+    --cg-highlight: #fef08a;
+    --cg-highlight-ink: #111827;
+    --cg-red-pen: #b91c1c;
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  .bg-drafting-grid {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #111827;
+  }
+
+  .dark [class*="dark:bg-"] {
+    background-color: #ffffff !important;
+  }
+
+  .dark [class*="dark:text-"] {
+    color: #111827 !important;
+  }
+
+  .dark [class*="dark:border-"] {
+    border-color: #b8c2ce !important;
+  }
+
+  .dark .highlight-marker,
+  .dark mark {
+    background-color: #fef08a !important;
+    color: #111827 !important;
   }
 }
 

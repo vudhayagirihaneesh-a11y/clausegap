@@ -163,7 +163,7 @@ export function RequestInputPane({
                   {rawText.slice(0, highlightedSpan.start)}
                   <mark
                     ref={markRef}
-                    className="bg-[#FEF08A] px-0.5 text-[#0F172A] rounded-sm ring-2 ring-amber-500"
+                    className="highlight-marker ring-2 ring-amber-500"
                   >
                     {rawText.slice(highlightedSpan.start, highlightedSpan.end)}
                   </mark>

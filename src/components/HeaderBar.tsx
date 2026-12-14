@@ -1,8 +1,32 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/rubrics";
 import { useThemeMode } from "@/lib/theme";
+
+const HELP_ITEMS = [
+  {
+    question: "How does 3-Layer Verification prevent invented scope?",
+    answer:
+      'Claims must survive each verification layer. Anything unsupported stays "To be confirmed"; confirmed claims keep exact verbatim quotes from the original request.',
+  },
+  {
+    question: "How do Click-to-Cite and the Live Verification Trace work?",
+    answer:
+      "Select a cited quote to jump to its exact source text. The trace shows each claim's match or rejection and the source span used to check it.",
+  },
+  {
+    question: "How do follow-ups and Accept / Reject diffs catch contradictions?",
+    answer:
+      "Re-ingest a client reply against the current brief. ClauseGap shows proposed before/after changes, flags contradictions with their reply quotes, and only applies a change when you accept it.",
+  },
+  {
+    question: "Where is my data stored, and what is the SHA-256 fingerprint?",
+    answer:
+      "Drafts and Saved Briefs stay in this browser's localStorage; ClauseGap does not store them on its servers. The source fingerprint is computed in your browser and helps identify changes to the original text.",
+  },
+];
 
 export interface HeaderBarProps {
   projectType: ProjectType;
@@ -26,7 +50,23 @@ export function HeaderBar({
   historyCount = 0,
 }: HeaderBarProps) {
   const [theme, setTheme] = useThemeMode();
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const isDark = theme === "dark";
+
+  useEffect(() => {
+    if (!isHelpOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsHelpOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isHelpOpen]);
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-[var(--cg-border)] bg-[var(--cg-surface)]/95 backdrop-blur-xs">
@@ -143,6 +183,21 @@ export function HeaderBar({
 
           <button
             type="button"
+            onClick={() => setIsHelpOpen(true)}
+            aria-label="Help / How It Works"
+            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--cg-border)] font-mono text-[10px]"
+            >
+              ?
+            </span>
+            <span>Help</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenHistory}
             disabled={!onOpenHistory}
             className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm"
@@ -179,6 +234,61 @@ export function HeaderBar({
           </button>
         </div>
       </div>
+
+      {isHelpOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsHelpOpen(false);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="help-modal-title"
+            className="max-h-[min(90vh,42rem)] w-full max-w-xl overflow-y-auto rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 text-[var(--cg-ink-strong)] shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="help-modal-title"
+                  className="text-lg font-semibold tracking-tight"
+                >
+                  Help / How It Works
+                </h2>
+                <p className="mt-1 text-xs text-[var(--cg-muted)]">
+                  A quick guide to verified scope and local privacy.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsHelpOpen(false)}
+                aria-label="Close help"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] text-lg leading-none text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300"
+              >
+                ×
+              </button>
+            </div>
+            <ol className="mt-5 space-y-4">
+              {HELP_ITEMS.map((item, index) => (
+                <li key={item.question} className="flex gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--cg-border)] bg-[var(--cg-subtle)] font-mono text-[10px] font-semibold text-[var(--cg-muted)]">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold">{item.question}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--cg-muted)]">
+                      {item.answer}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      )}
     </header>
   );
 }

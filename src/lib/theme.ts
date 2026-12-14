@@ -35,6 +35,12 @@ function getServerThemeSnapshot(): ThemeMode {
   return "light";
 }
 
+function syncDocumentTheme(mode: ThemeMode) {
+  if (typeof document !== "undefined") {
+    document.documentElement.classList.toggle("dark", mode === "dark");
+  }
+}
+
 function subscribeTheme(listener: () => void): () => void {
   themeListeners.add(listener);
   if (typeof window === "undefined") {
@@ -44,6 +50,7 @@ function subscribeTheme(listener: () => void): () => void {
   }
   const onStorage = (event: StorageEvent) => {
     if (event.key === null || event.key === THEME_STORAGE_KEY) {
+      syncDocumentTheme(getThemeSnapshot());
       listener();
     }
   };
@@ -63,7 +70,7 @@ export function setThemeMode(mode: ThemeMode) {
     } catch {
       // Ignore storage errors in restricted environments.
     }
-    document.documentElement.classList.toggle("dark", mode === "dark");
+    syncDocumentTheme(mode);
   }
   themeListeners.forEach((listener) => listener());
 }
@@ -76,7 +83,7 @@ export function useThemeMode(): [ThemeMode, (mode: ThemeMode) => void] {
   );
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    syncDocumentTheme(theme);
   }, [theme]);
 
   return [theme, setThemeMode];
