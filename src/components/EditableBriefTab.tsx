@@ -6,8 +6,8 @@ import {
 } from "@/data/samples";
 import {
   BRIEF_FIELD_META,
-  buildPrintableBriefHtml,
   computeSha256Fingerprint,
+  exportBriefToPdf,
   formatChecklistMarkdown,
   formatMarkdownBrief,
   formatMarkdownBriefWithProof,
@@ -202,40 +202,17 @@ export function EditableBriefTab({
   };
 
   const handleExportPdf = async () => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      setExportError("Allow pop-ups to open the print-ready brief.");
-      return;
-    }
-
-    printWindow.opener = null;
     setIsExporting(true);
     setExportError(null);
     try {
-      const sourceFingerprint = await computeSha256Fingerprint(sourceText);
-      setFingerprint({ sourceText, value: sourceFingerprint });
-      printWindow.document.open();
-      printWindow.document.write(
-        buildPrintableBriefHtml(
-          brief,
-          deliverables,
-          exclusions,
-          sourceFingerprint
-        )
-      );
-      printWindow.document.close();
-      printWindow.requestAnimationFrame(() => {
-        printWindow.requestAnimationFrame(() => {
-          if (!printWindow.closed) {
-            printWindow.focus();
-            printWindow.print();
-          }
-        });
+      const sourceFingerprint = await exportBriefToPdf({
+        brief,
+        deliverables,
+        exclusions,
+        sourceText,
       });
+      setFingerprint({ sourceText, value: sourceFingerprint });
     } catch {
-      if (!printWindow.closed) {
-        printWindow.close();
-      }
       setExportError("Unable to prepare the printable brief. Please try again.");
     } finally {
       setIsExporting(false);

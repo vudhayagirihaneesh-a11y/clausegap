@@ -382,6 +382,92 @@ export function buildPrintableBriefHtml(
 </html>`;
 }
 
+export interface ExportPdfOptions {
+  brief: BriefData;
+  deliverables: Deliverable[];
+  exclusions?: ScopeExclusionItem[];
+  sourceText: string;
+}
+
+function printViaHiddenIframe(html: string): void {
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText =
+    "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.append(iframe);
+
+  try {
+    const iframeWindow = iframe.contentWindow;
+    const iframeDocument = iframe.contentDocument ?? iframeWindow?.document;
+    if (!iframeWindow || !iframeDocument) {
+      throw new Error("Printable iframe context unavailable.");
+    }
+
+    iframeDocument.open();
+    iframeDocument.write(html);
+    iframeDocument.close();
+
+    iframeWindow.focus();
+    iframeWindow.print();
+  } catch (error) {
+    iframe.remove();
+    throw error;
+  }
+
+  window.setTimeout(() => {
+    iframe.remove();
+  }, 1500);
+}
+
+/**
+ * Generates a SHA-256 source-verified printable brief and opens the browser
+ * print dialog synchronously from the user gesture, falling back to a hidden
+ * iframe when pop-up windows are blocked.
+ */
+export async function exportBriefToPdf({
+  brief,
+  deliverables,
+  exclusions,
+  sourceText,
+}: ExportPdfOptions): Promise<string> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    throw new Error("PDF export is only available in the browser.");
+  }
+
+  const printWindow = window.open("", "_blank");
+  if (printWindow) {
+    printWindow.opener = null;
+  }
+
+  const fingerprint = await computeSha256Fingerprint(sourceText);
+  const html = buildPrintableBriefHtml(
+    brief,
+    deliverables,
+    exclusions,
+    fingerprint
+  );
+
+  if (printWindow && !printWindow.closed) {
+    try {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
+      return fingerprint;
+    } catch {
+      if (!printWindow.closed) {
+        printWindow.close();
+      }
+      printViaHiddenIframe(html);
+      return fingerprint;
+    }
+  }
+
+  printViaHiddenIframe(html);
+  return fingerprint;
+}
+
 export function formatClientReply(questions: Question[]): string {
   const grouped = groupQuestionsByTheme(questions);
   const sections: string[] = [

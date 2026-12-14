@@ -12,7 +12,7 @@ ClauseGap turns messy, ambiguous client messages into an audited, quote-verified
   2. Test **Click-to-Cite & `Trace (N)`**: click any `VERBATIM_QUOTE` in Tab 1 (`Audit & Gaps`) to highlight and scroll directly to its exact character span inside the source request, and open **`Trace (N)`** to inspect `exact`, `normalized`, `rejected`, or `none` verification records.
   3. Open **Tab 2 (`Editable Brief & Checklist`)**: review per-category readiness bars (`computeCategoryReadiness`) and **`Not Included Until Confirmed`** boundary exclusions alongside inline-editable brief fields and deliverables.
   4. Test Multi-Turn Diffs: in the **Follow-Up Client Reply** panel, click **`Load Contradictory Reply`** → **`Re-Ingest Reply`**, inspect cross-turn contradiction warnings, and click **`Accept`** or **`Reject`** on individual Before/After field diffs.
-  5. Export cleanly: click **`Download .md`** or **`Export PDF`** to generate a brief + exclusions package stamped with a client-side **SHA-256** source fingerprint.
+  5. Export cleanly: click **`Download .md`** or **`Export PDF`** to generate a brief + exclusions package stamped with a client-side **SHA-256** source fingerprint (`Export PDF` opens the print window synchronously and falls back to a hidden `<iframe>` when pop-ups are blocked, so pop-up permissions are not required).
 
 ---
 
@@ -47,7 +47,7 @@ All three Round 2 commitments are implemented and verified in `main`:
 
 Measured from `npx vitest run` and `npm run eval`:
 
-- **Unit & Integration Tests (`npx vitest run`):** `2 passed (2)` test files, **`37 passed (37)`** tests (`36` specs in `tests/clausegap.test.ts` + `1` 20-case benchmark suite in `eval/run-eval.test.ts`).
+- **Unit & Integration Tests (`npx vitest run`):** `2 passed (2)` test files, **`40 passed (40)`** tests (`39` specs in `tests/clausegap.test.ts` + `1` 20-case benchmark suite in `eval/run-eval.test.ts`).
 - **20-Case Automated Benchmark (`npm run eval`):**
 
 | Metric | Result |
@@ -92,7 +92,7 @@ See [docs/user-testing.md](docs/user-testing.md) for the full Round 2 & Round 3 
 ### Commands
 ```bash
 npx tsc --noEmit   # TypeScript type-check
-npx vitest run     # Full Vitest suite (37 tests across tests/ and eval/)
+npx vitest run     # Full Vitest suite (40 tests across tests/ and eval/)
 npm run eval       # 20-case anti-hallucination benchmark
 npm run build      # Production Next.js build
 ```
@@ -103,7 +103,7 @@ npm run build      # Production Next.js build
 
 - **Haneesh Vudhayagiri** — AI Engine & Backend (`/api/analyze`, `/api/reingest`, 3-tier Gemini/Groq/offline pipeline, Layer 3 span verifier, prompt-injection guards)
 - **Jayathi Naidu** — Frontend & UX (editorial drafting-paper landing page, `/workspace` split-pane studio, Click-to-Cite UI, Light/Dark mode, `localStorage` persistence & history drawer)
-- **Vignesh Vasanth** — QA, Testing & Research (vague-term lexicon, project-type omission rubrics, 20-case benchmark `npm run eval`, 36-spec Vitest suite, `/api/health`, Round 2 & Round 3 QA log)
+- **Vignesh Vasanth** — QA, Testing & Research (vague-term lexicon, project-type omission rubrics, 20-case benchmark `npm run eval`, 39-spec Vitest suite, `/api/health`, Round 2 & Round 3 QA log)
 
 ---
 

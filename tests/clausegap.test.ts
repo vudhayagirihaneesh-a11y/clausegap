@@ -6,6 +6,7 @@ import { SAMPLE_REQUESTS } from "@/data/samples";
 import {
   buildPrintableBriefHtml,
   computeSha256Fingerprint,
+  exportBriefToPdf,
   formatMarkdownBriefWithProof,
 } from "@/lib/exportBrief";
 import { findVagueTermRisks } from "@/lib/lexicon";
@@ -61,6 +62,8 @@ describe("ClauseGap Core Pipeline", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
     if (originalGeminiKey === undefined) {
       delete process.env.GEMINI_API_KEY;
     } else {
@@ -118,6 +121,134 @@ describe("ClauseGap Core Pipeline", () => {
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain(`SHA-256 Source Fingerprint: ${fingerprint}`);
+  });
+
+  it("opens printWindow synchronously in exportBriefToPdf() before async hashing", async () => {
+    const brief = buildSyntheticResponse().brief;
+    const callOrder: string[] = [];
+    const printDoc = {
+      open: vi.fn(() => callOrder.push("doc.open")),
+      write: vi.fn(() => callOrder.push("doc.write")),
+      close: vi.fn(() => callOrder.push("doc.close")),
+    };
+    const printWindow = {
+      opener: {} as unknown,
+      closed: false,
+      document: printDoc,
+      focus: vi.fn(() => callOrder.push("focus")),
+      print: vi.fn(() => callOrder.push("print")),
+      close: vi.fn(),
+    };
+    const subtleDigest = vi.fn(async () => {
+      callOrder.push("digest");
+      return new Uint8Array(32).buffer;
+    });
+
+    vi.stubGlobal("window", {
+      open: vi.fn(() => {
+        callOrder.push("window.open");
+        return printWindow;
+      }),
+      crypto: { subtle: { digest: subtleDigest } },
+      setTimeout,
+    });
+    vi.stubGlobal("document", {
+      createElement: vi.fn(),
+      body: { append: vi.fn() },
+    });
+
+    const fingerprint = await exportBriefToPdf({
+      brief,
+      deliverables: [],
+      sourceText: "Need a 4-page site.",
+    });
+
+    expect(fingerprint).toBe("0".repeat(64));
+    expect(printWindow.opener).toBeNull();
+    expect(callOrder.slice(0, 2)).toEqual(["window.open", "digest"]);
+    expect(printDoc.write).toHaveBeenCalledTimes(1);
+    expect(printWindow.focus).toHaveBeenCalledTimes(1);
+    expect(printWindow.print).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to a hidden iframe in exportBriefToPdf() when window.open returns null", async () => {
+    vi.useFakeTimers();
+    const brief = buildSyntheticResponse().brief;
+    const iframeDoc = {
+      open: vi.fn(),
+      write: vi.fn(),
+      close: vi.fn(),
+    };
+    const iframeWindow = {
+      document: iframeDoc,
+      focus: vi.fn(),
+      print: vi.fn(),
+    };
+    const iframeEl = {
+      style: { cssText: "" },
+      setAttribute: vi.fn(),
+      contentDocument: iframeDoc,
+      contentWindow: iframeWindow,
+      remove: vi.fn(),
+    };
+    const append = vi.fn();
+
+    vi.stubGlobal("window", {
+      open: vi.fn(() => null),
+      setTimeout,
+    });
+    vi.stubGlobal("document", {
+      createElement: vi.fn(() => iframeEl),
+      body: { append },
+    });
+
+    const fingerprint = await exportBriefToPdf({
+      brief,
+      deliverables: [],
+      sourceText: "Need a 4-page site.",
+    });
+
+    expect(fingerprint).toHaveLength(64);
+    expect(append).toHaveBeenCalledWith(iframeEl);
+    expect(iframeEl.style.cssText).toBe(
+      "position:fixed;right:0;bottom:0;width:0;height:0;border:0"
+    );
+    expect(iframeDoc.write).toHaveBeenCalledTimes(1);
+    expect(iframeWindow.focus).toHaveBeenCalledTimes(1);
+    expect(iframeWindow.print).toHaveBeenCalledTimes(1);
+    expect(iframeEl.remove).not.toHaveBeenCalled();
+
+    vi.runAllTimers();
+    expect(iframeEl.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws and cleans up the iframe when both window.open and iframe fallback fail", async () => {
+    const brief = buildSyntheticResponse().brief;
+    const iframeEl = {
+      style: { cssText: "" },
+      setAttribute: vi.fn(),
+      contentDocument: null,
+      contentWindow: null,
+      remove: vi.fn(),
+    };
+
+    vi.stubGlobal("window", {
+      open: vi.fn(() => null),
+      setTimeout,
+    });
+    vi.stubGlobal("document", {
+      createElement: vi.fn(() => iframeEl),
+      body: { append: vi.fn() },
+    });
+
+    await expect(
+      exportBriefToPdf({
+        brief,
+        deliverables: [],
+        sourceText: "Need a 4-page site.",
+      })
+    ).rejects.toThrow("Printable iframe context unavailable.");
+    expect(iframeEl.remove).toHaveBeenCalledTimes(1);
   });
 
   it("returns exact start and end indices from findVerbatimQuoteWithSpan()", () => {

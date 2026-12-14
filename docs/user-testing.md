@@ -2,7 +2,7 @@
 
 **QA Lead:** Vignesh Vasanth  
 **Environments Verified:** `https://clausegap.vercel.app/` and local production/test runs (`npx tsc --noEmit`, `npx vitest run`, `npm run eval`, `npm run build`)  
-**Automated Test Baseline (Final):** `37/37` Vitest tests passing (`36` specs in `tests/clausegap.test.ts` + `1` 20-case benchmark suite in `eval/run-eval.test.ts`)
+**Automated Test Baseline (Final):** `40/40` Vitest tests passing (`39` specs in `tests/clausegap.test.ts` + `1` 20-case benchmark suite in `eval/run-eval.test.ts`)
 
 ---
 
@@ -17,7 +17,7 @@ Verified across **Desktop (`1440px`)**, **Mobile (`375px`)**, **Light & Dark mod
 | **Page Refresh & `localStorage` Persistence** | Ran an audit, loaded a follow-up reply, accepted/rejected diffs, checked exclusions/readiness, and refreshed the page in Light/Dark mode and Incognito. | `rawText`, `projectType`, `maskPii`, `analysis`, `replyDiffs` (`pending`/`accepted`/`rejected`), `replyContradictions`, `categoryReadiness`, `exclusions`, and `Saved Briefs History` persist cleanly across reload. |
 | **Double-Submit Button Guards** | Rapidly triggered `Audit Request` and `Re-Ingest Reply` while requests were in flight. | UI disables submit controls (`isAnalyzing` / `isReingesting`) and server routes deduplicate identical in-flight requests (`inFlightAnalyses` / `inFlightReingests`). |
 | **Click-to-Cite Scrolling & Trace Drawer** | Clicked `verbatim_quote` badges on Tab 1 (`AuditResultsPane`) and toggled `Trace (N)` + `Source View` / `Edit Request` in `RequestInputPane`. | Clicking a quote switches to `Highlighted Source View` and smoothly scrolls `<mark>` (`scrollIntoView`) to the exact character span (`start..end`); `Trace (N)` lists `exact`, `normalized`, `rejected`, and `none` verification records. |
-| **PDF & Markdown Export with SHA-256** | Clicked `Download .md` and `Export PDF` on Tab 2 (`EditableBriefTab`) with confirmed deliverables and `Not Included Until Confirmed` exclusions. | Exports include structured fields, deliverables checklist, tailored `Not Included Until Confirmed` boundary items, HTML-escaped safe markup, and the 64-char `SHA-256 Source Fingerprint`. |
+| **PDF & Markdown Export with SHA-256** | Clicked `Download .md` and `Export PDF` on Tab 2 (`EditableBriefTab`) with confirmed deliverables and `Not Included Until Confirmed` exclusions. | Exports include structured fields, deliverables checklist, tailored `Not Included Until Confirmed` boundary items, HTML-escaped safe markup, and the 64-char `SHA-256 Source Fingerprint`. `Export PDF` uses synchronous print-window creation with a hidden-iframe fallback so pop-up permissions are not required. |
 
 ---
 
@@ -25,8 +25,8 @@ Verified across **Desktop (`1440px`)**, **Mobile (`375px`)**, **Light & Dark mod
 
 ### `npx vitest run` (Observed Output)
 - **Test Files:** `2 passed (2)`
-- **Tests:** `37 passed (37)`
-  - `tests/clausegap.test.ts`: `36` passing unit & integration tests (covering SHA-256 fingerprinting, safe HTML/Markdown exports, `findVerbatimQuoteWithSpan`, trace modes, vague-term `conflictRisks`, per-category readiness, tailored exclusions, multi-turn `BriefDiffItem` & contradiction detection, PII masking, empty/zero-width/oversized API boundary validation, prompt-injection resilience, Accept/Reject diff + `localStorage` round-trip integrity, and double-punctuation / non-ASCII currency `₹`/`$`/`€` quote matching)
+- **Tests:** `40 passed (40)`
+  - `tests/clausegap.test.ts`: `39` passing unit & integration tests (covering SHA-256 fingerprinting, safe HTML/Markdown exports, pop-up-free `exportBriefToPdf` window/iframe fallback, `findVerbatimQuoteWithSpan`, trace modes, vague-term `conflictRisks`, per-category readiness, tailored exclusions, multi-turn `BriefDiffItem` & contradiction detection, PII masking, empty/zero-width/oversized API boundary validation, prompt-injection resilience, Accept/Reject diff + `localStorage` round-trip integrity, and double-punctuation / non-ASCII currency `₹`/`$`/`€` quote matching)
   - `eval/run-eval.test.ts`: `1` passing 20-case benchmark suite
 
 ### `npm run eval` (20-Case Benchmark Summary)
@@ -56,6 +56,9 @@ Verified across **Desktop (`1440px`)**, **Mobile (`375px`)**, **Light & Dark mod
 3. **Collaborator multi-turn state lost across page refresh (`c039db6`)**
    - **Observed issue:** Follow-up reply diffs, Accept/Reject decisions, contradiction flags, and derived exclusions were not preserved together across a browser refresh.
    - **Fix:** Added schema validation (`sanitizeReplyDiffs`, `sanitizeReplyContradictions`) in `src/app/workspace/page.tsx` so `followUpReply`, `replyDiffs`, `replyContradictions`, and recomputed `categoryReadiness` / `exclusions` survive page refresh in `localStorage`.
+4. **Pop-up blocker on `Export PDF`**
+   - **Observed issue:** Computing the SHA-256 fingerprint asynchronously before printing or blocking pop-ups in strict mobile/in-app browsers could trigger a pop-up error.
+   - **Fix:** `exportBriefToPdf` (`src/lib/exportBrief.ts`) opens `window.open("", "_blank")` synchronously before hashing and falls back to a hidden `<iframe>` when `window.open` returns `null`, so pop-up permissions are not required.
 
 ---
 
