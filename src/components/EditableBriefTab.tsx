@@ -258,7 +258,7 @@ export function EditableBriefTab({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() =>
@@ -267,7 +267,7 @@ export function EditableBriefTab({
                 "Markdown Brief"
               )
             }
-            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] dark:hover:border-slate-400"
+            className="min-h-8 h-auto rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-1 text-center text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
           >
             Copy Markdown Brief
           </button>
@@ -279,30 +279,30 @@ export function EditableBriefTab({
                 "Checklist"
               )
             }
-            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] dark:hover:border-slate-400"
+            className="min-h-8 h-auto rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-1 text-center text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
           >
             Copy Checklist
           </button>
           <button
             type="button"
             onClick={() => void handleDownloadMarkdown()}
-            disabled={isExporting}
-            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-wait disabled:opacity-60 dark:hover:border-slate-400"
+            disabled={isExporting || isReingesting}
+            className="min-h-8 h-auto rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-1 text-center text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
           >
             Download .md
           </button>
           <button
             type="button"
             onClick={() => void handleExportPdf()}
-            disabled={isExporting}
-            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-wait disabled:opacity-60 dark:hover:border-slate-400"
+            disabled={isExporting || isReingesting}
+            className="min-h-8 h-auto rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-1 text-center text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
           >
             Export PDF
           </button>
           {visibleFingerprint && (
             <span
               title={visibleFingerprint}
-              className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-1 font-mono text-[10px] text-[var(--cg-muted)]"
+              className="min-w-0 max-w-full break-all rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2 py-1 font-mono text-[10px] text-[var(--cg-muted)]"
             >
               SHA-256: {visibleFingerprint.slice(0, 12)}...
             </span>
@@ -322,7 +322,7 @@ export function EditableBriefTab({
       <section
         aria-label="Follow-Up Client Reply"
         aria-busy={isReingesting}
-        className="space-y-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
+        className="min-w-0 space-y-3 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
       >
         <div>
           <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
@@ -345,14 +345,14 @@ export function EditableBriefTab({
           placeholder="Paste the client's follow-up email or message..."
           className="w-full resize-y rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-2 text-sm text-[var(--cg-ink-strong)] placeholder:text-[var(--cg-muted)] focus:border-[#162A45] focus:outline-none disabled:cursor-wait disabled:opacity-70 dark:focus:border-slate-300"
         />
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() =>
               onFollowUpReplyChange(CONTRADICTORY_FOLLOWUP_REPLY)
             }
             disabled={isReingesting}
-            className="h-8 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-slate-400"
+            className="min-h-8 h-auto max-w-full rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-3 py-1 text-left text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
           >
             Load Contradictory Reply
           </button>
@@ -360,7 +360,7 @@ export function EditableBriefTab({
             type="button"
             onClick={() => onReingestReply(followUpReply)}
             disabled={!followUpReply.trim() || isReingesting}
-            className="h-8 rounded-sm border border-[#162A45] bg-[#162A45] px-3 text-xs font-medium text-white transition-colors hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
+            className="min-h-8 h-auto max-w-full rounded-sm border border-[#162A45] bg-[#162A45] px-3 py-1 text-center text-xs font-medium text-white transition-colors hover:bg-[#1E3A5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:border-[var(--cg-border)] disabled:bg-[var(--cg-subtle)] disabled:text-[var(--cg-muted)] dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117] dark:focus-visible:ring-slate-300"
           >
             {isReingesting ? "Re-ingesting..." : "Re-Ingest Reply"}
           </button>
@@ -378,7 +378,7 @@ export function EditableBriefTab({
         {replyContradictions.length > 0 && (
           <section
             aria-label="Contradiction Warnings"
-            className="space-y-2 border-l-[3px] border-l-[#DC2626] bg-red-50/60 p-3 dark:bg-red-950/25"
+            className="min-w-0 space-y-2 border-l-[3px] border-l-[#DC2626] bg-red-50/60 p-3 dark:bg-red-950/25"
           >
             <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-red-900 dark:text-red-200">
               Contradiction Warnings
@@ -387,9 +387,9 @@ export function EditableBriefTab({
               {replyContradictions.map((contradiction) => (
                 <li
                   key={contradiction.id}
-                  className="space-y-1.5 border-t border-red-800/15 pt-2 first:border-0 first:pt-0 dark:border-red-200/15"
+                  className="min-w-0 space-y-1.5 border-t border-red-800/15 pt-2 first:border-0 first:pt-0 dark:border-red-200/15"
                 >
-                  <p className="text-xs leading-relaxed text-[var(--cg-ink-strong)]">
+                  <p className="min-w-0 break-words text-xs leading-relaxed text-[var(--cg-ink-strong)]">
                     {contradiction.explanation}
                   </p>
                   <div className="grid min-w-0 gap-1 text-[11px] text-[var(--cg-muted)] sm:grid-cols-2 sm:gap-3">
@@ -407,7 +407,10 @@ export function EditableBriefTab({
         )}
 
         {replyDiffs.length > 0 && (
-          <section aria-label="Before and After Brief Diffs" className="space-y-2">
+          <section
+            aria-label="Before and After Brief Diffs"
+            className="min-w-0 space-y-2"
+          >
             <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
               Before / After
             </h4>
@@ -415,14 +418,14 @@ export function EditableBriefTab({
               {replyDiffs.map((diff) => (
                 <li
                   key={diff.id}
-                  className={`space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] bg-[var(--cg-subtle)]/50 p-2.5 ${
+                  className={`min-w-0 space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] bg-[var(--cg-subtle)]/50 p-2.5 ${
                     diff.contradiction
                       ? "border-l-amber-500 dark:border-l-amber-400"
                       : "border-l-[var(--cg-border)]"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h5 className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                    <h5 className="min-w-0 break-words text-xs font-semibold text-[var(--cg-ink-strong)]">
                       {diff.label}
                     </h5>
                     {diff.decision === "accepted" ? (
@@ -450,11 +453,11 @@ export function EditableBriefTab({
                     </p>
                   </div>
                   {diff.contradiction && (
-                    <p className="text-[11px] leading-snug text-amber-900 dark:text-amber-200">
+                    <p className="min-w-0 break-words text-[11px] leading-snug text-amber-900 dark:text-amber-200">
                       {diff.contradiction}
                     </p>
                   )}
-                  <p className="break-words border-t border-[var(--cg-border)]/70 pt-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
+                  <p className="min-w-0 break-words border-t border-[var(--cg-border)]/70 pt-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
                     Verbatim quote: <q>{diff.quote}</q>
                   </p>
                   {diff.decision === "pending" && (
@@ -462,14 +465,16 @@ export function EditableBriefTab({
                       <button
                         type="button"
                         onClick={() => onDiffDecision(diff.id, "accepted")}
-                        className="h-7 rounded-sm border border-emerald-700/35 bg-emerald-50 px-2.5 text-[11px] font-medium text-emerald-900 transition-colors hover:border-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-950/40 dark:text-emerald-200"
+                        disabled={isReingesting}
+                        className="h-7 rounded-sm border border-emerald-700/35 bg-emerald-50 px-2.5 text-[11px] font-medium text-emerald-900 transition-colors hover:border-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-400/40 dark:bg-emerald-950/40 dark:text-emerald-200 dark:focus-visible:ring-slate-300"
                       >
                         Accept
                       </button>
                       <button
                         type="button"
                         onClick={() => onDiffDecision(diff.id, "rejected")}
-                        className="h-7 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-[11px] font-medium text-[var(--cg-muted)] transition-colors hover:border-[#DC2626] hover:text-[#DC2626] dark:hover:border-red-400 dark:hover:text-red-300"
+                        disabled={isReingesting}
+                        className="h-7 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-[11px] font-medium text-[var(--cg-muted)] transition-colors hover:border-[#DC2626] hover:text-[#DC2626] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-red-400 dark:hover:text-red-300 dark:focus-visible:ring-slate-300"
                       >
                         Reject
                       </button>
@@ -485,7 +490,7 @@ export function EditableBriefTab({
       {categoryReadiness && categoryReadiness.length > 0 && (
         <section
           aria-label="Category Readiness Breakdown"
-          className="space-y-2"
+          className="min-w-0 space-y-2"
         >
           <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
             Category Readiness Breakdown
@@ -629,7 +634,7 @@ export function EditableBriefTab({
       </div>
 
       {exclusions && exclusions.length > 0 && (
-        <section className="space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] border-l-[#DC2626] bg-[var(--cg-subtle)]/60 p-3">
+        <section className="min-w-0 space-y-2 rounded-sm border border-[var(--cg-border)] border-l-[3px] border-l-[#DC2626] bg-[var(--cg-subtle)]/60 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
@@ -652,7 +657,8 @@ export function EditableBriefTab({
                   "Scope Exclusions"
                 )
               }
-              className="h-8 shrink-0 rounded-sm border border-amber-800/40 bg-[var(--cg-surface)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 dark:border-amber-300/40 dark:hover:border-amber-200 dark:focus-visible:ring-amber-300"
+              disabled={isReingesting}
+              className="min-h-8 h-auto max-w-full shrink-0 rounded-sm border border-amber-800/40 bg-[var(--cg-surface)] px-3 py-1 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-300/40 dark:hover:border-amber-200 dark:focus-visible:ring-amber-300"
             >
               Copy Exclusions
             </button>
@@ -664,14 +670,14 @@ export function EditableBriefTab({
                 className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1.5"
               >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                  <span className="min-w-0 break-words text-xs font-semibold text-[var(--cg-ink-strong)]">
                     {item.label}
                   </span>
-                  <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
+                  <span className="max-w-full break-words rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                     {item.category}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--cg-muted)]">
+                <p className="mt-0.5 min-w-0 break-words text-[11px] leading-relaxed text-[var(--cg-muted)]">
                   {item.reason}
                 </p>
               </li>
@@ -742,7 +748,7 @@ export function EditableBriefTab({
                       aria-label="Deliverable description"
                       className="w-full rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-[var(--cg-muted)] hover:border-[var(--cg-border)] focus:border-[#162A45] focus:bg-[var(--cg-subtle)] focus:outline-none"
                     />
-                    <p className="px-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
+                    <p className="min-w-0 break-words px-1.5 font-mono text-[11px] text-[var(--cg-muted)]">
                       Quote: &ldquo;{item.quote}&rdquo;
                     </p>
                   </div>

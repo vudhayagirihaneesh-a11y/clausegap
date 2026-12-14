@@ -92,7 +92,7 @@ export function HeaderBar({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
             <label
               htmlFor="project-type-select"
@@ -148,7 +148,7 @@ export function HeaderBar({
             type="button"
             onClick={() => setTheme(isDark ? "light" : "dark")}
             aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300"
+            className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300"
           >
             {isDark ? (
               <svg
@@ -200,7 +200,7 @@ export function HeaderBar({
             type="button"
             onClick={onOpenHistory}
             disabled={!onOpenHistory}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm"
+            className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 text-xs font-medium text-[var(--cg-ink-strong)] transition-colors hover:border-[#64748B] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 sm:text-sm"
           >
             <svg
               className="h-3.5 w-3.5 text-[var(--cg-muted)]"
@@ -218,7 +218,7 @@ export function HeaderBar({
             </svg>
             <span>Saved Briefs</span>
             {historyCount > 0 && (
-              <span className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--cg-ink-strong)]">
+              <span className="min-w-0 max-w-full break-all rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--cg-ink-strong)]">
                 {historyCount}
               </span>
             )}

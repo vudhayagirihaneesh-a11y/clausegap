@@ -399,13 +399,13 @@ export function AuditResultsPane({
         <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
           02 // Audit Results
         </h2>
-        <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--cg-muted)]">
+        <span className="max-w-full break-words font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--cg-muted)]">
           Drafting Sheet
         </span>
       </div>
 
       {/* Top Scope Readiness Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cg-border)] p-4 sm:px-5 sm:py-3.5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--cg-border)] p-4 sm:px-5 sm:py-3.5">
         <ScopeReadinessRing key={auditKey} readiness={readiness} />
 
         {onSaveToHistory && (
@@ -463,7 +463,7 @@ export function AuditResultsPane({
       </div>
 
       {showTrace && (
-        <div className="border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-5 py-3">
+        <div className="min-w-0 border-b border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-3 sm:px-5">
           <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-ink-strong)]">
             Live Verification Trace
           </h3>
@@ -487,9 +487,9 @@ export function AuditResultsPane({
                 return (
                   <li
                     key={`${trace.claimId}-${index}`}
-                    className="flex flex-wrap items-center gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5 font-mono text-xs"
+                    className="flex min-w-0 flex-wrap items-center gap-2 rounded-sm border border-[var(--cg-border)] bg-[var(--cg-subtle)] px-2.5 py-1.5 font-mono text-xs"
                   >
-                    <span className="min-w-0 flex-1 text-[var(--cg-ink-strong)]">
+                    <span className="min-w-0 flex-1 break-words text-[var(--cg-ink-strong)]">
                       {trace.label}
                     </span>
                     <span
@@ -502,7 +502,7 @@ export function AuditResultsPane({
                         type="button"
                         onClick={() => onSelectQuoteSpan(span)}
                         aria-label={`Locate source span ${span.start} to ${span.end}`}
-                        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400"
+                        className="rounded-sm border border-[var(--cg-border)] bg-[var(--cg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--cg-ink-strong)] transition-colors hover:border-[#162A45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:hover:border-slate-400 dark:focus-visible:ring-slate-300"
                       >
                         [{span.start}..{span.end}]
                       </button>
@@ -573,7 +573,7 @@ export function AuditResultsPane({
                       key={filter}
                       type="button"
                       onClick={() => setStatusFilter(filter)}
-                      className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors ${
+                      className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#162A45] dark:focus-visible:ring-slate-300 ${
                         active
                           ? "border-[#162A45] bg-[#162A45] text-white dark:border-slate-200 dark:bg-slate-200 dark:text-[#0E1117]"
                           : "border-[var(--cg-border)] bg-[var(--cg-subtle)] text-[var(--cg-muted)] hover:text-[var(--cg-ink-strong)]"
@@ -630,7 +630,7 @@ export function AuditResultsPane({
                       <StatusBadge status={item.status} />
                     </div>
 
-                    <p className="mt-2 border-t border-[var(--cg-border)]/70 pt-2 text-[13px] leading-snug text-[var(--cg-ink)]">
+                    <p className="mt-2 min-w-0 break-words border-t border-[var(--cg-border)]/70 pt-2 text-[13px] leading-snug text-[var(--cg-ink)]">
                       {item.summary}
                     </p>
 
@@ -667,7 +667,7 @@ export function AuditResultsPane({
                     ) : null}
 
                     {item.rationale && (
-                      <p className="mt-2 border-t border-[var(--cg-border)]/70 pt-2 text-[11px] leading-snug text-[var(--cg-muted)]">
+                      <p className="mt-2 min-w-0 break-words border-t border-[var(--cg-border)]/70 pt-2 text-[11px] leading-snug text-[var(--cg-muted)]">
                         {item.rationale}
                       </p>
                     )}
@@ -685,7 +685,7 @@ export function AuditResultsPane({
                             <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--cg-muted)]">
                               Vague-Term Conflict Risk
                             </span>
-                            <span className="text-xs font-semibold text-[var(--cg-ink-strong)]">
+                            <span className="min-w-0 break-words text-xs font-semibold text-[var(--cg-ink-strong)]">
                               {risk.term}
                             </span>
                             <span
